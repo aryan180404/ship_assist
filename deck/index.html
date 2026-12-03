@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ship-Assist Architecture</title>
 <meta name="description" content="How Ship-Assist answers Shopzilla shipping questions: policy RAG, intent routing, three LLMs, a confidence cascade and deterministic money guardrails.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4fa8'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#F6F5F1; --bg-2:#ECEBE5; --surface:#FFFFFF;
-  --ink:#15181C; --ink-2:#3A3F47; --muted:#565C66; --faint:#8B8F96;
-  --line:#DCDAD3; --line-2:#B9BBB4;
-  --accent:#1F4FA8; --accent-ink:#173E86; --accent-soft:#E6EDFA;
-  --human:#A34A0A; --human-soft:#FCEBDD;
-  --good:#1D6B43; --on-accent:#FFFFFF;
+  /* sage-cream ground, near-black ink, lilac fills, deep green for success */
+  --bg:#E5E4CF; --bg-2:#DAD9C2; --surface:#F1F0E2;
+  --ink:#1B1B1B; --ink-2:#36362F; --muted:#4D4D45; --faint:#77776B;
+  --line:#CBCAB4; --line-2:#A3A28D;
+  --accent:#6A2D86; --accent-ink:#55216D; --accent-soft:#F0D8FB;
+  --human:#9A4A10; --human-soft:#F2DCC2;
+  --good:#2E7041; --on-accent:#FFFFFF;
   --sel:rgba(31,79,168,.18);
   --sans:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
@@ -25,23 +26,12 @@
   --pad-x:clamp(16px,4.5vw,72px);
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#121417; --bg-2:#1B1E23; --surface:#1B1E23;
-    --ink:#ECEAE4; --ink-2:#CFCDC7; --muted:#A7ABB2; --faint:#6B717A;
-    --line:#2C3138; --line-2:#3C424B;
-    --accent:#8FB2F5; --accent-ink:#B5CCFA; --accent-soft:#18263F;
-    --human:#F2A766; --human-soft:#3A2414; --good:#6BCB97; --on-accent:#0E1626;
-    --sel:rgba(143,178,245,.28);
-    color-scheme:dark;
-  }
-}
 :root[data-theme="dark"]{
-  --bg:#121417; --bg-2:#1B1E23; --surface:#1B1E23;
-  --ink:#ECEAE4; --ink-2:#CFCDC7; --muted:#A7ABB2; --faint:#6B717A;
-  --line:#2C3138; --line-2:#3C424B;
-  --accent:#8FB2F5; --accent-ink:#B5CCFA; --accent-soft:#18263F;
-  --human:#F2A766; --human-soft:#3A2414; --good:#6BCB97; --on-accent:#0E1626;
+  --bg:#1B1B16; --bg-2:#25251E; --surface:#25251E;
+  --ink:#EDEBDC; --ink-2:#D0CEBE; --muted:#AEAC9C; --faint:#76756A;
+  --line:#34342B; --line-2:#4A4A3E;
+  --accent:#D9B8EC; --accent-ink:#E8D2F5; --accent-soft:#3A2A44;
+  --human:#F0A866; --human-soft:#3A2A18; --good:#7CCB95; --on-accent:#1B1B16;
   --sel:rgba(143,178,245,.28);
   color-scheme:dark;
 }
@@ -330,7 +320,7 @@ tbody th{font-weight:600}
   @page{size:13.333in 7.5in;margin:0}
   :root,:root[data-theme="dark"]{
     --bg:#FFFFFF;--bg-2:#F1F0EC;--surface:#FFFFFF;--ink:#15181C;--ink-2:#3A3F47;--muted:#565C66;--faint:#8B8F96;
-    --line:#DCDAD3;--line-2:#B9BBB4;--accent:#1F4FA8;--accent-ink:#173E86;--accent-soft:#E6EDFA;--human:#A34A0A;--human-soft:#FCEBDD;
+    --line:#DCDAD3;--line-2:#B9BBB4;--accent:#6A2D86;--accent-ink:#55216D;--accent-soft:#F0D8FB;--human:#A34A0A;--human-soft:#FCEBDD;
     color-scheme:light}
   html,body{height:auto;overflow:visible;background:#fff}
   .chrome,.progress,.hint,.scroll-hint{display:none!important}
@@ -550,7 +540,7 @@ tbody th{font-weight:600}
   <p class="scroll-hint">Scroll the diagram sideways to see the full pipeline.</p>
   <div class="arch-key">
    <span><b>Thick outline</b> deterministic code, no model</span>
-   <span><b>Blue</b> a model call</span>
+   <span><b>Lilac</b> a model call</span>
    <span><b>Orange</b> a human takes over</span>
    <span><b>Cylinders</b> data on disk</span>
   </div>
@@ -790,6 +780,7 @@ around it.</div>
 
 <nav class="chrome" aria-label="Slide controls">
  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 12l8-4 8 4v8l-8 4-8-4z M8 12l8 4 8-4M16 16v8" fill="none" stroke="var(--bg)" stroke-width="2.2" stroke-linejoin="round"/></svg><b>Ship-Assist</b><span>· architecture</span></div>
+ <a class="btn" id="home" href="/" target="_top" aria-label="Back to home (the chat)" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 9.8V19h11V9.8"/><path d="M10 19v-5h4v5"/></svg></a>
  <button class="btn" id="theme" type="button" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M5.5 18.5l1.6-1.6M16.9 7.1l1.6-1.6"/></svg></button>
  <button class="btn" id="prev" type="button" aria-label="Previous slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
  <span class="count" id="count" aria-live="polite"><b>1</b> / 11</span>
@@ -862,8 +853,7 @@ around it.</div>
   var initial = q ? q[1] : saved;
   if (initial) root.setAttribute('data-theme', initial);
   document.getElementById('theme').addEventListener('click', function(){
-    var isDark = root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark'
-      : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var isDark = root.getAttribute('data-theme') === 'dark';   // light sage is the default
     var nt = isDark ? 'light' : 'dark';
     root.setAttribute('data-theme', nt);
     try { localStorage.setItem('shipassist-deck-theme', nt); } catch(e){}
