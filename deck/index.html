@@ -354,11 +354,11 @@ tbody th{font-weight:600}
    <p class="hint t-3">Navigate with <span class="k">←</span> <span class="k">→</span> <span class="k">Space</span> or swipe.</p>
   </div>
   <div class="mock t-3" aria-label="Example Ship-Assist exchange">
-   <div class="mock-top"><span class="dot" aria-hidden="true"></span><b>Ship-Assist</b><span class="r">route llm1 · 0.91</span></div>
+   <div class="mock-top"><span class="dot" aria-hidden="true"></span><b>Ship-Assist</b><span class="r">route human · rules</span></div>
    <div class="mock-body">
     <div class="msg u">My order is 4 days late. Can I get something for the wait?</div>
-    <div class="msg b">Sorry for the wait. Per your order details it was promised for 24 Nov, so it is 4 days late. As goodwill I've added ₹120 in SuperCoins to your account [CMP-6.1].</div>
-    <div class="meta"><span class="k k-llm">LLM 1 · Groq</span><span class="k">ORD · delay</span><span class="k">CMP · cap</span><span class="k">₹120 within cap</span></div>
+    <div class="msg b">Sorry for the wait. Per your order details it was promised for 24 Nov, so it is 4 days late. Compensation is decided by a person on our team, who will check why it is late. I've passed your chat to them [6.1].</div>
+    <div class="meta"><span class="k">Human agent</span><span class="k">3.3 delays</span><span class="k">6.1 no bot money</span></div>
    </div>
   </div>
  </div>
@@ -406,7 +406,7 @@ tbody th{font-weight:600}
    <h2 class="h2" style="max-width:none;font-size:clamp(24px,2.6vw,36px)">One request, three phases: screen, assemble context, decide.</h2>
   </div>
   <div class="arch-wrap" tabindex="0" aria-label="Architecture diagram, scrolls sideways on small screens">
-<svg class="arch" viewBox="0 0 1250 730" role="img" aria-label="Ship-Assist architecture: a customer message passes the chat UI and FastAPI gateway, is PII-redacted and screened for prompt injection, classified by intent (LLM 3 zero-shot fallback below 0.8), enriched with the order record, deterministic guardrails, policy RAG clauses and case priors, then summarised memory; the router sends simple queries to LLM 1 and complex ones to LLM 2; a 0.8 confidence gate either ships the reply through the output validator, retries on LLM 2, or opens a human agent ticket.">
+<svg class="arch" viewBox="0 0 1250 730" role="img" aria-label="Ship-Assist architecture: a customer message passes the chat UI and FastAPI gateway, is PII-redacted and screened for prompt injection, classified by intent (intent helper LLM below 0.8), enriched with the order record, deterministic guardrails, policy RAG clauses and case priors, then summarised memory; the router sends simple queries to the fast LLM and complex ones to the frontier LLM; a 0.8 confidence gate either ships the reply through the output validator, retries on the frontier LLM, or opens a human agent ticket.">
 <rect class="d-bg" x="0" y="0" width="1250" height="730"/>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-m" d="M0 0 L10 5 L0 10 z"/></marker><marker id="a-llm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-m-llm" d="M0 0 L10 5 L0 10 z"/></marker><marker id="a-hum" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-m-hum" d="M0 0 L10 5 L0 10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="d-m-data" d="M0 0 L10 5 L0 10 z"/></marker></defs>
 <rect class="d-actor" x="20" y="40" width="180" height="64" rx="32"/>
@@ -431,7 +431,7 @@ tbody th{font-weight:600}
 <path class="d-e" d="M990 72.0 H1048" marker-end="url(#a)"/>
 <text class="d-el" x="1020.0" y="64.0" text-anchor="middle">masked</text>
 <rect class="d-llm" x="810" y="138" width="180" height="52" rx="8"/>
-<text class="d-t" x="900.0" y="161.0" text-anchor="middle" font-size="14">LLM 3 zero-shot</text>
+<text class="d-t" x="900.0" y="161.0" text-anchor="middle" font-size="14">Intent helper LLM</text>
 <text class="d-s" x="900.0" y="177.0" text-anchor="middle">Groq Qwen3.8 27B</text>
 <path class="d-e d-e-llm" d="M1080 104 V164 H992" marker-end="url(#a-llm)"/>
 <text class="d-el d-el-llm" x="1084" y="180" text-anchor="start">conf &lt; 0.8</text>
@@ -442,7 +442,7 @@ tbody th{font-weight:600}
 <text class="d-s" x="1140.0" y="285.5" text-anchor="middle">status · price · ETA</text>
 <rect class="d-guard" x="810" y="240" width="180" height="64" rx="8"/>
 <text class="d-t" x="900.0" y="269.5" text-anchor="middle" font-size="15.5">Guardrail engine</text>
-<text class="d-s" x="900.0" y="285.5" text-anchor="middle">₹ caps · help level L0–L3</text>
+<text class="d-s" x="900.0" y="285.5" text-anchor="middle">money → people · help L0–L3</text>
 <rect class="d-group" x="500" y="216" width="250" height="106" rx="10"/>
 <text class="d-el d-el-group" x="512" y="233" text-anchor="start">context assembly</text>
 <rect class="d-node" x="508" y="242" width="113" height="70" rx="8"/>
@@ -455,7 +455,7 @@ tbody th{font-weight:600}
 <text class="d-s" x="685.5" y="297.0" text-anchor="middle">per intent</text>
 <rect class="d-node" x="260" y="240" width="180" height="64" rx="8"/>
 <text class="d-t" x="350.0" y="262.0" text-anchor="middle" font-size="15.5">Memory</text>
-<text class="d-s" x="350.0" y="278.0" text-anchor="middle">LLM 3 rolling summary</text>
+<text class="d-s" x="350.0" y="278.0" text-anchor="middle">Summary LLM, rolling</text>
 <text class="d-s" x="350.0" y="292.5" text-anchor="middle">+ last 2 turns verbatim</text>
 <path class="d-e" d="M1050 272.0 H992" marker-end="url(#a)"/>
 <text class="d-el" x="1020.0" y="264.0" text-anchor="middle">order facts</text>
@@ -490,10 +490,10 @@ tbody th{font-weight:600}
 <text class="d-t" x="110.0" y="524.5" text-anchor="middle" font-size="15.5">Router</text>
 <text class="d-s" x="110.0" y="540.5" text-anchor="middle">complexity signals</text>
 <rect class="d-llm" x="260" y="458" width="180" height="60" rx="8"/>
-<text class="d-t" x="350.0" y="485.5" text-anchor="middle" font-size="15.5">LLM 1 · Groq</text>
+<text class="d-t" x="350.0" y="485.5" text-anchor="middle" font-size="15.5">Fast LLM</text>
 <text class="d-s" x="350.0" y="501.5" text-anchor="middle">GPT-OSS 20B</text>
 <rect class="d-llm" x="260" y="540" width="180" height="60" rx="8"/>
-<text class="d-t" x="350.0" y="567.5" text-anchor="middle" font-size="15.5">LLM 2 · frontier</text>
+<text class="d-t" x="350.0" y="567.5" text-anchor="middle" font-size="15.5">Frontier LLM</text>
 <text class="d-s" x="350.0" y="583.5" text-anchor="middle">GPT-OSS 120B on Groq</text>
 <rect class="d-gate" x="500" y="495" width="250" height="64" rx="8"/>
 <text class="d-t" x="625.0" y="524.5" text-anchor="middle" font-size="15.5">Confidence gate</text>
@@ -516,12 +516,12 @@ tbody th{font-weight:600}
 <path class="d-e" d="M990 527.0 H1048" marker-end="url(#a)"/>
 <text class="d-el" x="1020.0" y="519.0" text-anchor="middle">clean</text>
 <path class="d-e d-e-llm" d="M540 559 V622 H380 V602" marker-end="url(#a-llm)"/>
-<text class="d-el d-el-llm" x="532" y="640" text-anchor="end">&lt; 0.8 → LLM 2 with draft + critique</text>
+<text class="d-el d-el-llm" x="532" y="640" text-anchor="end">&lt; 0.8 → frontier LLM retries</text>
 <rect class="d-human" x="580" y="650" width="170" height="60" rx="8"/>
 <text class="d-t" x="665.0" y="677.0" text-anchor="middle" font-size="14">Human agent ticket</text>
 <text class="d-s" x="665.0" y="693.0" text-anchor="middle">refund · senior agent</text>
 <path class="d-e d-e-hum" d="M665 559 V648" marker-end="url(#a-hum)"/>
-<text class="d-el d-el-hum" x="672" y="616" text-anchor="start">&lt; 0.8 after LLM 2</text>
+<text class="d-el d-el-hum" x="672" y="616" text-anchor="start">&lt; 0.8 after frontier LLM</text>
 <path class="d-e d-e-hum d-e-dash" d="M830 304 V338 H780 V680 H752" marker-end="url(#a-hum)"/>
 <text class="d-el d-el-hum" x="788" y="700" text-anchor="start">L3 rules: refund, fraud,</text>
 <text class="d-el d-el-hum" x="788" y="715" text-anchor="start">legal, asks for a human</text>
@@ -556,14 +556,14 @@ tbody th{font-weight:600}
   </div>
   <ol class="steps">
    <li><h3>Redact and screen</h3><p>Phone numbers, emails, card and UPI ids are masked; injection attempts are stripped before any model sees the text.</p></li>
-   <li><h3>Classify intent</h3><p>TF-IDF + logistic regression blended with MiniLM nearest neighbours picks a sub-category; if sibling labels share ≥ 0.8 it backs off to the policy group, otherwise LLM 3 relabels it zero-shot.</p></li>
+   <li><h3>Classify intent</h3><p>TF-IDF + logistic regression blended with MiniLM nearest neighbours picks a sub-category; if sibling labels share ≥ 0.8 it backs off to the policy group, otherwise the intent helper LLM relabels it.</p></li>
    <li><h3>Look up the order</h3><p>An order id in the message pulls status, price, category, payment mode and ETA from <code>orders.json</code>.</p></li>
    <li><h3>Apply guardrails</h3><p>Code works out the delay band, the compensation the bot may offer and the help level, L0 to L3.</p></li>
    <li><h3>Retrieve policy and priors</h3><p>Hybrid search returns cited clauses; case stats add the historical CSAT risk for this intent.</p></li>
    <li><h3>Load memory</h3><p>A rolling summary of older turns plus the last two messages verbatim keep the prompt short.</p></li>
-   <li><h3>Route</h3><p>Simple, low-risk turns go to LLM 1; complex or high-value ones go straight to LLM 2.</p></li>
+   <li><h3>Route</h3><p>Simple, low-risk turns go to the fast LLM; complex or high-value ones go straight to the frontier LLM.</p></li>
    <li><h3>Generate and score</h3><p>The model answers from context only; confidence blends self-rating, groundedness, retrieval and intent.</p></li>
-   <li class="hum"><h3>Validate, reply or hand off</h3><p>Unauthorised ₹ promises are blocked. Below 0.8 after LLM 2, a human ticket is opened instead.</p></li>
+   <li class="hum"><h3>Validate, reply or hand off</h3><p>Unauthorised ₹ promises are blocked. Below 0.8 after the frontier LLM, a human ticket is opened instead.</p></li>
   </ol>
  </div>
 </section>
@@ -591,7 +591,7 @@ around it.</div>
     <div class="formula"><span class="lbl">Fused score of a clause d over retrievers r</span>RRF(d) = Σ<sub>r</sub> 1 / (k + rank<sub>r</sub>(d))</div>
     <div class="contract">
      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Answer strictly from the retrieved clauses</span></div>
-     <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Cite the clause ids used, e.g. <span class="k">CMP-6.3</span></span></div>
+     <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Cite the clause ids used, e.g. <span class="k">[6.3]</span></span></div>
      <div class="x"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>No clause, no claim: say so, or hand off</span></div>
     </div>
    </div>
@@ -610,11 +610,11 @@ around it.</div>
     <div class="spec">
      <div class="line"><span>Model</span><span>TF-IDF + logistic regression blended 50/50 with a MiniLM kNN vote, trained on utterances synthesised from the dataset’s sub-category taxonomy (unseen paraphrases: 0.80 → 0.90 accuracy with the blend)</span></div>
      <div class="line"><span>Labels</span><span>About 60 real sub-categories, from Reverse Pickup Enquiry to Wallet related</span></div>
-     <div class="line"><span>Fallback</span><span>Below <span class="k">0.8</span> confidence, <span class="k k-llm">LLM 3</span> labels the message zero-shot from the same label set</span></div>
+     <div class="line"><span>Fallback</span><span>Below <span class="k">0.8</span> confidence, <span class="k k-llm">Intent helper LLM</span> labels the message zero-shot from the same label set</span></div>
     </div>
     <div class="outcomes">
-     <div><span class="k k-llm">LLM 1</span><span>no signals: simple, L0 or L1</span></div>
-     <div><span class="k k-llm">LLM 2</span><span>any complexity signal: L2</span></div>
+     <div><span class="k k-llm">Fast LLM</span><span>no signals: simple, L0 or L1</span></div>
+     <div><span class="k k-llm">Frontier LLM</span><span>any complexity signal: L2</span></div>
      <div><span class="k k-hum">Human</span><span>refund execution, legal, fraud, safety, or a request for a person: L3</span></div>
     </div>
    </div>
@@ -644,17 +644,17 @@ around it.</div>
   </div>
   <div class="tbl-scroll">
   <table class="models">
-   <thead><tr><th></th><th><span class="tag">LLM 1</span></th><th><span class="tag">LLM 2</span></th><th><span class="tag">LLM 3</span></th></tr></thead>
+   <thead><tr><th></th><th><span class="tag">Fast LLM</span></th><th><span class="tag">Frontier LLM</span></th><th><span class="tag">Summary LLM</span></th></tr></thead>
    <tbody>
     <tr><td>Model</td><td><span class="mname">Groq GPT-OSS 20B</span></td><td><span class="mname">Groq GPT-OSS 120B</span></td><td><span class="mname">Groq Qwen3.8 27B</span></td></tr>
     <tr><td>Job</td><td>First answer to initial and simple queries</td><td>Complex, multi-issue, angry or high-value turns, and second attempts</td><td>Summarise memory; zero-shot intent fallback</td></tr>
-    <tr><td>Gets</td><td>Policy clauses, order facts, guardrail limits, memory</td><td>The same, plus LLM 1’s draft and the gate’s critique</td><td>Older turns and the running summary</td></tr>
+    <tr><td>Gets</td><td>Policy clauses, order facts, guardrail limits, memory</td><td>The same, plus the fast LLM’s draft and the gate’s critique</td><td>Older turns and the running summary</td></tr>
     <tr><td>Returns</td><td>Reply, cited ids, self-confidence</td><td>Reply, cited ids, self-confidence</td><td>Structured summary: issue, order, promises, mood</td></tr>
     <tr><td>Why</td><td>Low latency on Groq hardware</td><td>Largest reasoning model on Groq; swap via FRONTIER_MODEL</td><td>Cheap enough to run every few turns</td></tr>
    </tbody>
   </table>
   </div>
-  <p class="small" style="margin-top:16px">Memory is incremental: once a session grows, LLM 3 folds older turns into the summary and the last two messages stay verbatim.</p>
+  <p class="small" style="margin-top:16px">Memory is incremental: once a session grows, the summary LLM folds older turns into the summary and the last two messages stay verbatim.</p>
  </div>
 </section>
 
@@ -674,13 +674,13 @@ around it.</div>
    <div><b>Intent</b>classifier</div>
   </div>
   <div class="cascade">
-   <div class="stage llm"><h3>LLM 1 answers</h3><p>Groq GPT-OSS 20B drafts a cited reply.</p></div>
+   <div class="stage llm"><h3>Fast LLM answers</h3><p>Groq GPT-OSS 20B drafts a cited reply.</p></div>
    <div class="gate"><svg viewBox="0 0 44 16" aria-hidden="true"><path d="M2 8h38M34 3l6 5-6 5"/></svg><b>&lt; 0.8</b>retry</div>
-   <div class="stage llm"><h3>LLM 2 rewrites</h3><p>Gets the draft plus a critique of what failed, then answers again.</p></div>
+   <div class="stage llm"><h3>Frontier LLM rewrites</h3><p>Gets the draft plus a critique of what failed, then answers again.</p></div>
    <div class="gate"><svg viewBox="0 0 44 16" aria-hidden="true"><path d="M2 8h38M34 3l6 5-6 5"/></svg><b>&lt; 0.8</b>hand off</div>
    <div class="stage hum"><h3>Human ticket</h3><p>A ticket id, next steps and the response-time promise; the customer is told who picks it up.</p></div>
   </div>
-  <p class="ship">At any stage, a score of <span class="k">≥ 0.8</span> goes to the output validator and on to the customer. Complex turns start at LLM 2.</p>
+  <p class="ship">At any stage, a score of <span class="k">≥ 0.8</span> goes to the output validator and on to the customer. Complex turns start at the frontier LLM.</p>
  </div>
 </section>
 
@@ -688,17 +688,17 @@ around it.</div>
 <section class="slide" aria-roledescription="slide" aria-label="Guardrails">
  <div class="in">
   <div class="head">
-   <h2 class="h2">Money is decided by code, not by the model</h2>
+   <h2 class="h2">The bot never decides money</h2>
   </div>
   <div class="grid2">
    <div>
-    <p class="sub-h">Goodwill the bot may self-authorise</p>
-    <p class="cap">min(₹200, 10% of item price)</p>
-    <p class="small">One per order. At most ₹500 per customer in 30 days. Paid as SuperCoins or voucher.</p>
+    <p class="sub-h">Compensation the bot may grant</p>
+    <p class="cap">none</p>
+    <p class="small">Any request goes to a person, who checks why the order was late and by how much (6.1–6.2). A fixed allowance would ignore the cause and is easy to game.</p>
     <p class="sub-h">Delivery delay bands</p>
     <div class="bands">
-     <div><b>1–2 days</b><span>apology and new ETA</span></div>
-     <div><b>3–6 days</b><span>goodwill up to the cap</span></div>
+     <div><b>1–6 days</b><span>apology and current status</span></div>
+     <div><b>asks for money</b><span>a person decides</span></div>
      <div><b>7+ days</b><span>cancel and full refund, or escalate</span></div>
     </div>
     <p class="sub-h">Refunds always go to people</p>
@@ -712,13 +712,13 @@ around it.</div>
     <ul class="plain">
      <li><b>PII redaction</b> before any LLM call.</li>
      <li><b>Prompt-injection filter</b> on every customer message.</li>
-     <li><b>Output validator</b> blocks any ₹ amount the engine did not approve.</li>
+     <li><b>Output validator</b> blocks any ₹ promise and any action the bot claims it took.</li>
     </ul>
     <p class="sub-h">Help levels</p>
     <div class="levels">
      <div><b>L0</b><span>Information, tracking, policy</span><span class="who">bot</span></div>
      <div><b>L1</b><span>Actions inside guardrails</span><span class="who">bot</span></div>
-     <div><b>L2</b><span>Complex, angry, multi-issue, over ₹25,000</span><span class="who">LLM 2</span></div>
+     <div><b>L2</b><span>Complex, angry, multi-issue, over ₹25,000</span><span class="who">Frontier LLM</span></div>
      <div><b>L3</b><span>Refund execution, legal, fraud, safety, human asked</span><span class="who">human</span></div>
     </div>
    </div>
@@ -734,7 +734,7 @@ around it.</div>
   </div>
   <ul class="novel">
    <li class="lead"><h3>A confidence cascade with a groundedness gate</h3><p>Confidence is not the model’s word alone: a third of it measures whether each claim is backed by a cited clause, so a fluent but unsupported answer cannot ship.</p></li>
-   <li><h3>A deterministic money engine outside the LLM</h3><p>Caps, bands and quotas are computed in code; the model can only phrase what was approved.</p></li>
+   <li><h3>No money decisions by any model</h3><p>Code routes every refund and compensation request to a person, who can weigh why something went wrong. The model cannot approve a rupee.</p></li>
    <li><h3>CSAT-mined risk priors</h3><p>Historical satisfaction per intent from the dataset steers routing toward care where customers were unhappy.</p></li>
    <li><h3>A semantic answer cache</h3><p>Near-duplicate policy questions reuse a vetted answer instead of calling a model again.</p></li>
    <li><h3>Incremental structured memory</h3><p>A rolling summary plus the last two turns keeps long chats cheap without losing the facts.</p></li>

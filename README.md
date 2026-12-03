@@ -5,7 +5,7 @@ customer-care dataset. Three LLMs behind an intent router and a 0.8 confidence g
 
 | Piece | Where |
 |---|---|
-| Models | LLM 1 Groq GPT-OSS 20B · LLM 2 Groq gpt-oss-120b · LLM 3 Groq Qwen3.8 27B (one Groq key) |
+| Models | Fast LLM (GPT-OSS 20B) · Frontier LLM (GPT-OSS 120B) · Summary LLM (Qwen3.8 27B), all on one Groq key |
 | Policy (RAG corpus, 78 clauses) | `data/guidelines.md` · summary `docs/guidelines-summary.md` |
 | Backend (FastAPI) | `backend/` |
 | Chat UI | `frontend/` → http://127.0.0.1:8000/ |
@@ -36,16 +36,16 @@ Tests (offline, no keys): `python -m tests.run_tests`
 2. **Prompt-injection filter** → refusal citing BOT-12.6
 3. **Order lookup tool** (`data/orders.json`, sampled from the dataset) → VERIFIED ORDER DATA block
 4. **Intent**: TF-IDF+LogReg ⊕ MiniLM kNN blend over 60 dataset sub-categories → hierarchical group backoff
-   → LLM 3 zero-shot fallback when < 0.8 → else `unclear` (→ LLM 2). Complexity signals: multi-intent, anger,
+   → Summary LLM zero-shot fallback when < 0.8 → else `unclear` (→ Frontier LLM). Complexity signals: multi-intent, anger,
    legal, fraud, safety, human request, value > ₹25k, repeat contact, CSAT-mined risk prior
-5. **Guardrail engine** (code, computed once per turn): goodwill min(₹200, 10%), 1/order, ₹500/30 days;
+5. **Guardrail engine** (code, computed once per turn): no compensation from the bot (any request → a person);
    delay bands; refunds always → human (senior > ₹10k / COD / fraud / repeat / legal); return windows
 6. **Policy RAG**: BM25 + MiniLM → Reciprocal Rank Fusion → intent-group boost → must-include guardrail clauses
-7. **Memory**: > 6 messages → LLM 3 folds older turns incrementally into a structured summary; last 2 kept verbatim
+7. **Memory**: > 6 messages → Summary LLM folds older turns incrementally into a structured summary; last 2 kept verbatim
 8. **Semantic answer cache** for generic questions (cos > 0.95, same intent, no order)
-9. **Router**: simple → LLM 1 (Groq GPT-OSS 20B); complex/unclear/L2 → LLM 2 (Groq `openai/gpt-oss-120b`, the largest model on Groq)
+9. **Router**: simple → Fast LLM (Groq GPT-OSS 20B); complex/unclear/L2 → Frontier LLM (Groq `openai/gpt-oss-120b`, the largest model on Groq)
 10. **Output validator** strips unauthorised ₹ amounts, refund promises, credential requests
-11. **Confidence** = .35 self + .35 groundedness + .2 retrieval + .1 intent; **< 0.8**: LLM 1 → LLM 2 (draft + critique) → human ticket
+11. **Confidence** = .35 self + .35 groundedness + .2 retrieval + .1 intent; **< 0.8**: Fast LLM → Frontier LLM (draft + critique) → human ticket
 
 Measured (offline test suite): 42/42 checks pass (incl. mocked live Groq path); intent accuracy on hand-written paraphrases 0.80 (TF-IDF) → 0.90 (blend).
 All three LLMs run on Groq with one `GROQ_API_KEY`; live calls are implemented but need your key to exercise.
@@ -59,7 +59,7 @@ Keep it current after changes (no LLM needed):
 python -m graphify update .
 ```
 Useful queries: `python -m graphify god-nodes`, `python -m graphify explain "decide()"`,
-`python -m graphify affected "compute_compensation()"` (what breaks if the money engine changes).
+`python -m graphify affected "decide()"` (what breaks if the rules engine changes).
 Live re-indexing while you code: `python -m graphify watch .`
 
 ## Deploy on Vercel
@@ -76,6 +76,6 @@ Steps:
 3. Open `/` for the chat, `/architecture.html` for the route explorer, `/deck/` for the slides.
 
 Limits to know:
-- **Conversation memory lives in the function instance.** When Vercel starts a new instance, a chat loses its earlier turns and the goodwill ledger. That's fine for a demo; production would move sessions into a store such as Redis or Postgres.
+- **Conversation memory lives in the function instance.** When Vercel starts a new instance, a chat loses its earlier turns. That's fine for a demo; production would move sessions into a store such as Redis or Postgres.
 - **First request after a cold start takes ~9 s** while the policy index and intent classifier are built.
 - **Retrieval without embeddings** put the right clause first in 8/10 test questions and in the top 3 in 9/10; the 0.8 gate hands off when it misses.

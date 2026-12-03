@@ -6,10 +6,9 @@ Full policy: `data/guidelines.md` (78 clauses, v1.0, 2026-11-28). That file is t
 
 | Topic | Rule | Clause |
 |---|---|---|
-| Goodwill cap (bot self-authorised) | Lower of **₹200** or **10% of item price**, rounded down; SuperCoins or voucher only | CMP-6.1 |
-| Frequency | **1** per order; **₹500** per customer per rolling 30 days | CMP-6.2 |
-| Delay 1–2 days | Apology and ETA, no compensation | CMP-6.3 |
-| Delay 3–6 days | Goodwill up to the cap | CMP-6.3 |
+| Compensation from the bot | **None.** Any request goes to a human agent | 6.1 |
+| Who decides compensation | A human agent, after checking cause and length of the delay; up to ₹1,000 with team-lead approval | 6.2 |
+| Delay 1–6 days | Apology and status, no compensation | 6.3 |
 | Delay 7+ days | Offer cancel + full refund (refund done by a human) OR escalate | CMP-6.3 |
 | Cash refunds | Bot **never** issues them. Every refund is a handoff to a human refund agent | REF-5.1 |
 | Senior refund agent | Item over ₹10,000, COD refund, fraud flag | REF-5.5 |
@@ -19,21 +18,21 @@ Full policy: `data/guidelines.md` (78 clauses, v1.0, 2026-11-28). That file is t
 | Human approval above cap | Up to ₹1,000 per order with team-lead approval; more, or any cash, needs a CX manager | CMP-6.6, PRM-13.2 |
 | Verification | Order ID + last 4 digits of the registered phone; 2 failed tries leads to a handoff | FRD-10.2 |
 | Never ask for | OTP, CVV, full card number, PIN, passwords, bank account number in chat | FRD-10.1 |
-| Confidence gate | Answer only at 0.8 or above; below that, LLM 1 goes to LLM 2, and LLM 2 goes to a human | BOT-12.2 |
+| Confidence gate | Answer only at 0.8 or above; below that, Fast LLM goes to Frontier LLM, and Frontier LLM goes to a human | BOT-12.2 |
 | SLAs | Chat first reply instant; human pickup under 2 minutes, 9am–9pm IST; off-hours ticket reply within 12 hours; email within 24 hours | POL-1.3 |
 
 ## Help levels
 
 | Level | Who | Typical cases | Triggers |
 |---|---|---|---|
-| L0 Information | Bot (LLM 1) | Status, policy, timelines, how-tos | Default |
-| L1 Action | Bot (LLM 1) | Cancel before shipping, return or pickup booking, address change in the same pin code, goodwill within the cap | Verified customer and the action is within guardrails |
-| L2 Complex | Frontier LLM 2 | Several issues at once, an angry customer, repeated failures | Value over ₹25,000, 3rd contact, LLM 1 confidence below 0.8 |
-| L3 Human | Agent | Refund execution, legal, fraud, safety, harassment | Customer asks for a human, or confidence below 0.8 after LLM 2 |
+| L0 Information | Bot (Fast LLM) | Status, policy, timelines, how-tos | Default |
+| L1 Action | Bot (Fast LLM) | Cancel before shipping, return or pickup booking, address change in the same pin code | Verified customer and the action is within guardrails |
+| L2 Complex | Frontier LLM | Several issues at once, an angry customer, repeated failures | Value over ₹25,000, 3rd contact, Fast LLM confidence below 0.8 |
+| L3 Human | Agent | Refund execution, legal, fraud, safety, harassment | Customer asks for a human, or confidence below 0.8 after Frontier LLM |
 
 ## Promise matrix (PRM-13.1 to 13.4)
-- **Bot may promise:** system-shown dates, policy timelines given as ranges, L1 actions, goodwill within the cap, tickets and handoffs.
-- **Needs a human:** any refund, goodwill above the cap, out-of-window returns, overturning a QC rejection, security changes.
+- **Bot may promise:** system-shown dates, policy timelines given as ranges, L1 actions, tickets and handoffs.
+- **Needs a human:** any refund, any compensation, out-of-window returns, overturning a QC rejection, security changes.
 - **Never:** dates earlier than the system or policy shows, outcomes before verification, price matching, compensation in exchange for removing a review.
 
 ## AI-specific rules
