@@ -1,0 +1,966 @@
+{
+  "_note": "Historical signal mined from support tickets - NOT policy.",
+  "overall": {
+    "count": 85907,
+    "avg_csat": 4.242,
+    "pct_csat_le2": 14.57,
+    "median_response_min": 6.0,
+    "typical_remarks": [
+      "My issue is not resolved",
+      "Thank you so much sir",
+      "My issue not resolved"
+    ],
+    "risk": 0.146
+  },
+  "categories": {
+    "App/website": {
+      "count": 84,
+      "avg_csat": 4.405,
+      "pct_csat_le2": 13.1,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Good but call bhich cut ki hai----it's not good----",
+        "In my journey with you now feel very bad.",
+        "None of the milks are getting added to my cart"
+      ],
+      "risk": 0.131
+    },
+    "Cancellation": {
+      "count": 2212,
+      "avg_csat": 3.991,
+      "pct_csat_le2": 21.47,
+      "median_response_min": 7.0,
+      "typical_remarks": [
+        "My product not delivered mi delivery dated",
+        "Mr   was very helpful",
+        "Nothing to say thanks for solving my issue"
+      ],
+      "risk": 0.215
+    },
+    "Feedback": {
+      "count": 2294,
+      "avg_csat": 4.159,
+      "pct_csat_le2": 16.83,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "My issue not resolved",
+        "Please resolve my problem",
+        "Customer care services is very good"
+      ],
+      "risk": 0.168
+    },
+    "Offers & Cashback": {
+      "count": 480,
+      "avg_csat": 4.21,
+      "pct_csat_le2": 14.79,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "Very nice and very good cosumer support",
+        "Very good experience with this... she is very kindly talk with me thank you   ??",
+        "Please take action on complain and customer feedback"
+      ],
+      "risk": 0.148
+    },
+    "Onboarding related": {
+      "count": 65,
+      "avg_csat": 4.262,
+      "pct_csat_le2": 15.38,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Good comunication and better understanding customer and supporting ashtaint",
+        "Very good exmpalne me custoumer care",
+        "Problem solve ho gaye hai"
+      ],
+      "risk": 0.154
+    },
+    "Order Related": {
+      "count": 23215,
+      "avg_csat": 4.096,
+      "pct_csat_le2": 17.88,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Worst service by shopzilla",
+        "Worst experience from shopzilla",
+        "Thanks for helping me"
+      ],
+      "risk": 0.179
+    },
+    "Others": {
+      "count": 99,
+      "avg_csat": 3.434,
+      "pct_csat_le2": 33.33,
+      "median_response_min": 9.5,
+      "typical_remarks": [
+        "Shopzilla is bullshit and shameless",
+        "She is not listening my problem carefully",
+        "The problem is of knowledge of policies with your customer executive"
+      ],
+      "risk": 0.333
+    },
+    "Payments related": {
+      "count": 2327,
+      "avg_csat": 4.355,
+      "pct_csat_le2": 11.73,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Please put order botton(option) in front of the app or bottom of aap",
+        "Customer care agent very good services,but shopzilla compny no good",
+        "Your support for customer is good"
+      ],
+      "risk": 0.117
+    },
+    "Product Queries": {
+      "count": 3692,
+      "avg_csat": 4.04,
+      "pct_csat_le2": 18.26,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "My problem not solved",
+        "Thank you shopzilla team",
+        "Very good customer executive"
+      ],
+      "risk": 0.183
+    },
+    "Refund Related": {
+      "count": 4550,
+      "avg_csat": 4.227,
+      "pct_csat_le2": 15.01,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "I am happy to help",
+        "My issue not resolved",
+        "My refund not received"
+      ],
+      "risk": 0.15
+    },
+    "Returns": {
+      "count": 44097,
+      "avg_csat": 4.346,
+      "pct_csat_le2": 12.18,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "My issue is not resolved",
+        "Thank you so much sir",
+        "Customer service is very good"
+      ],
+      "risk": 0.122
+    },
+    "Shopzilla Related": {
+      "count": 2792,
+      "avg_csat": 4.307,
+      "pct_csat_le2": 13.32,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Interaction was awesome but policy is very bad can't unblock my account pay later",
+        "He is really nice and solved my problem very nicely .. thank you so much",
+        "Customer support executive is very kind hearted"
+      ],
+      "risk": 0.133
+    }
+  },
+  "sub_categories": {
+    "App/website Related": {
+      "count": 10,
+      "avg_csat": 4.4,
+      "pct_csat_le2": 10.0,
+      "median_response_min": 33.0,
+      "typical_remarks": [],
+      "risk": 0.1,
+      "category": "App/website",
+      "group": "ACC"
+    },
+    "Issues with Shopzilla App": {
+      "count": 74,
+      "avg_csat": 4.405,
+      "pct_csat_le2": 13.51,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Good but call bhich cut ki hai----it's not good----",
+        "In my journey with you now feel very bad.",
+        "None of the milks are getting added to my cart"
+      ],
+      "risk": 0.135,
+      "category": "App/website",
+      "group": "ACC"
+    },
+    "Not Needed": {
+      "count": 1920,
+      "avg_csat": 3.922,
+      "pct_csat_le2": 23.07,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "My product not delivered mi delivery dated",
+        "Mr   was very helpful",
+        "Nothing to say thanks for solving my issue"
+      ],
+      "risk": 0.231,
+      "category": "Cancellation",
+      "group": "CAN"
+    },
+    "Return cancellation": {
+      "count": 292,
+      "avg_csat": 4.442,
+      "pct_csat_le2": 10.96,
+      "median_response_min": 10.0,
+      "typical_remarks": [
+        "Thank you for customer care executive",
+        "Please share confirm information with customer",
+        "Please resolve my issue"
+      ],
+      "risk": 0.11,
+      "category": "Cancellation",
+      "group": "RET"
+    },
+    "UnProfessional Behaviour": {
+      "count": 2294,
+      "avg_csat": 4.159,
+      "pct_csat_le2": 16.83,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "My issue not resolved",
+        "Please resolve my problem",
+        "Customer care services is very good"
+      ],
+      "risk": 0.168,
+      "category": "Feedback",
+      "group": "ESC"
+    },
+    "Affiliate Offers": {
+      "count": 183,
+      "avg_csat": 4.044,
+      "pct_csat_le2": 19.67,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "Call hold nahi karna chahiye",
+        "Pls take feedback of problem/ complain made by the customer about your service",
+        "Customer service was good but in app experience is not good"
+      ],
+      "risk": 0.197,
+      "category": "Offers & Cashback",
+      "group": "PAY"
+    },
+    "Instant discount": {
+      "count": 78,
+      "avg_csat": 4.628,
+      "pct_csat_le2": 5.13,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Make an option to share screenshots, as today's world has  smartphone to show you proofs.",
+        "Happy with service.   helped me to resolve issue quickly",
+        "Bad experience with shopzilla  current purchases, not support"
+      ],
+      "risk": 0.051,
+      "category": "Offers & Cashback",
+      "group": "PAY"
+    },
+    "Other Cashback": {
+      "count": 219,
+      "avg_csat": 4.201,
+      "pct_csat_le2": 14.16,
+      "median_response_min": 7.0,
+      "typical_remarks": [
+        "Very nice and very good cosumer support",
+        "Very good experience with this... she is very kindly talk with me thank you   ??",
+        "Please take action on complain and customer feedback"
+      ],
+      "risk": 0.142,
+      "category": "Offers & Cashback",
+      "group": "PAY"
+    },
+    "Commission related": {
+      "count": 3,
+      "avg_csat": 2.333,
+      "pct_csat_le2": 66.67,
+      "median_response_min": 3.0,
+      "typical_remarks": [],
+      "risk": 0.667,
+      "category": "Onboarding related",
+      "group": "POL"
+    },
+    "Seller onboarding": {
+      "count": 62,
+      "avg_csat": 4.355,
+      "pct_csat_le2": 12.9,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Good comunication and better understanding customer and supporting ashtaint",
+        "Very good exmpalne me custoumer care",
+        "Problem solve ho gaye hai"
+      ],
+      "risk": 0.129,
+      "category": "Onboarding related",
+      "group": "POL"
+    },
+    "Customer Requested Modifications": {
+      "count": 805,
+      "avg_csat": 4.535,
+      "pct_csat_le2": 8.2,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "The customer service was very well.... they are very supportive??",
+        "Mujhe baat kerke achaa lga",
+        "Has to update the status of order"
+      ],
+      "risk": 0.082,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Delayed": {
+      "count": 7388,
+      "avg_csat": 4.012,
+      "pct_csat_le2": 19.82,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Very bad service by shopzilla",
+        "Not resolved my issue",
+        "Customer care executive good behaviour osm"
+      ],
+      "risk": 0.198,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "General Enquiry (Order Related)": {
+      "count": 252,
+      "avg_csat": 4.048,
+      "pct_csat_le2": 19.84,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Pre reserve pass for samsung crystal tv is not working. very disappointing",
+        "Customer service person was helpless to provide proper information",
+        "Delivery is late.  improve it."
+      ],
+      "risk": 0.198,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Installation/demo": {
+      "count": 4116,
+      "avg_csat": 3.883,
+      "pct_csat_le2": 22.67,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "My problem not solve",
+        "Thanks for helping me",
+        "My issue not resolved"
+      ],
+      "risk": 0.227,
+      "category": "Order Related",
+      "group": "RET"
+    },
+    "Invoice request": {
+      "count": 1465,
+      "avg_csat": 4.454,
+      "pct_csat_le2": 8.33,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Make it easy to reach to executive",
+        "Nice to customer service ??",
+        "Please give customer support in bengali language, it will be really helpful"
+      ],
+      "risk": 0.083,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Order Verification": {
+      "count": 72,
+      "avg_csat": 4.236,
+      "pct_csat_le2": 16.67,
+      "median_response_min": 3.0,
+      "typical_remarks": [
+        "Good working shopzilla team",
+        "The consultants do not understand the concern. they keep on repeating the same issue",
+        "Atleast don't make customers fool."
+      ],
+      "risk": 0.167,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Order status enquiry": {
+      "count": 6922,
+      "avg_csat": 4.21,
+      "pct_csat_le2": 15.44,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Please solve my problem as soon as possible",
+        "Very poor customer service",
+        "Please improve your delivery"
+      ],
+      "risk": 0.154,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Priority delivery": {
+      "count": 972,
+      "avg_csat": 4.454,
+      "pct_csat_le2": 9.26,
+      "median_response_min": 3.0,
+      "typical_remarks": [
+        "Costumers support team is very good",
+        "Customer care madam very good person.. she solve my issue ????",
+        "Thanx for happing nice person,??"
+      ],
+      "risk": 0.093,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Seller Cancelled Order": {
+      "count": 1059,
+      "avg_csat": 3.585,
+      "pct_csat_le2": 30.41,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "Failure is the only word for shopzilla",
+        "Satisfied from the conversation with miss   regarding my issue...thanks",
+        "Shopzilla fraud h customer ko gumrah   h"
+      ],
+      "risk": 0.304,
+      "category": "Order Related",
+      "group": "CAN"
+    },
+    "Unable to track": {
+      "count": 164,
+      "avg_csat": 4.268,
+      "pct_csat_le2": 14.63,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "Please highlight if the products cannot be returned.",
+        "Costomer care agents behaviour is so nice ??",
+        "Am option to call customer executive can be made available against each order"
+      ],
+      "risk": 0.146,
+      "category": "Order Related",
+      "group": "ORD"
+    },
+    "Call back request": {
+      "count": 46,
+      "avg_csat": 3.522,
+      "pct_csat_le2": 26.09,
+      "median_response_min": 12.0,
+      "typical_remarks": [
+        "The problem is of knowledge of policies with your customer executive",
+        "Nice taoking to shopzilla  asistent and she is resolved my eshhu ????????????",
+        "Good talking customer care thank for supporting"
+      ],
+      "risk": 0.261,
+      "category": "Others",
+      "group": "ESC"
+    },
+    "Call disconnected": {
+      "count": 40,
+      "avg_csat": 3.225,
+      "pct_csat_le2": 42.5,
+      "median_response_min": 9.5,
+      "typical_remarks": [
+        "She is not listening my problem carefully",
+        "Work to be done after interaction with service person",
+        "Grocery item return kiya kijiye damaged wala"
+      ],
+      "risk": 0.425,
+      "category": "Others",
+      "group": "ESC"
+    },
+    "Non Order related": {
+      "count": 1,
+      "avg_csat": 5.0,
+      "pct_csat_le2": 0.0,
+      "median_response_min": 228.0,
+      "typical_remarks": [],
+      "risk": 0.0,
+      "category": "Others",
+      "group": "POL"
+    },
+    "Others": {
+      "count": 12,
+      "avg_csat": 3.667,
+      "pct_csat_le2": 33.33,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Shopzilla is bullshit and shameless",
+        "My complaint good  response"
+      ],
+      "risk": 0.333,
+      "category": "Others",
+      "group": "POL"
+    },
+    "Billing Related": {
+      "count": 57,
+      "avg_csat": 4.614,
+      "pct_csat_le2": 7.02,
+      "median_response_min": 3.0,
+      "typical_remarks": [
+        "Her way of understanding is very good",
+        "Thank you shopzilla very good support i love you",
+        "Baat ????-???? phone cut     care ka"
+      ],
+      "risk": 0.07,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "Card/EMI": {
+      "count": 19,
+      "avg_csat": 3.789,
+      "pct_csat_le2": 31.58,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "And raise complaints to solve my issues"
+      ],
+      "risk": 0.316,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "Online Payment Issues": {
+      "count": 1079,
+      "avg_csat": 4.411,
+      "pct_csat_le2": 10.19,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Please put order botton(option) in front of the app or bottom of aap",
+        "Customer care agent very good services,but shopzilla compny no good",
+        "Good in soling problem"
+      ],
+      "risk": 0.102,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "PayLater related": {
+      "count": 140,
+      "avg_csat": 4.443,
+      "pct_csat_le2": 10.71,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "I was talking  with mr.   he understood the issue and he immediately raised the   also.",
+        "Good super customer support",
+        "So dissatisfied with ur service"
+      ],
+      "risk": 0.107,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "Payment pending": {
+      "count": 17,
+      "avg_csat": 4.647,
+      "pct_csat_le2": 5.88,
+      "median_response_min": 2.0,
+      "typical_remarks": [
+        "Bauhat kamiya hai abhi",
+        "Highly skilled staaf great service"
+      ],
+      "risk": 0.059,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "Payment related Queries": {
+      "count": 743,
+      "avg_csat": 4.276,
+      "pct_csat_le2": 13.06,
+      "median_response_min": 7.0,
+      "typical_remarks": [
+        "Your support for customer is good",
+        "Customer support is very good ????",
+        "I really appreciate customer support service"
+      ],
+      "risk": 0.131,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "Wallet related": {
+      "count": 230,
+      "avg_csat": 4.33,
+      "pct_csat_le2": 13.48,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "You can't customer according program and work.",
+        "I am very excited and my problem is prevent nd support",
+        "Still my issue is not resolved, please do it asap."
+      ],
+      "risk": 0.135,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "e-Gift Voucher": {
+      "count": 42,
+      "avg_csat": 3.905,
+      "pct_csat_le2": 21.43,
+      "median_response_min": 3.0,
+      "typical_remarks": [
+        "Anytime supporting executive  . so i am very happy",
+        "My complain is yet to get resolution."
+      ],
+      "risk": 0.214,
+      "category": "Payments related",
+      "group": "PAY"
+    },
+    "Life Insurance": {
+      "count": 23,
+      "avg_csat": 4.261,
+      "pct_csat_le2": 8.7,
+      "median_response_min": 21.0,
+      "typical_remarks": [
+        "No thanks,i always love this app",
+        "Good luck of the day",
+        "I am happy with this support team agent????"
+      ],
+      "risk": 0.087,
+      "category": "Product Queries",
+      "group": "POL"
+    },
+    "Policy Related": {
+      "count": 2,
+      "avg_csat": 4.0,
+      "pct_csat_le2": 0.0,
+      "median_response_min": 1746.5,
+      "typical_remarks": [
+        "The shopzilla agent said he will raise a complaint but did not do so"
+      ],
+      "risk": 0.0,
+      "category": "Product Queries",
+      "group": "POL"
+    },
+    "Product Specific Information": {
+      "count": 3589,
+      "avg_csat": 4.044,
+      "pct_csat_le2": 18.17,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "My problem not solved",
+        "Thank you shopzilla team",
+        "Very good customer executive"
+      ],
+      "risk": 0.182,
+      "category": "Product Queries",
+      "group": "POL"
+    },
+    "Warranty related": {
+      "count": 78,
+      "avg_csat": 3.782,
+      "pct_csat_le2": 25.64,
+      "median_response_min": 8.5,
+      "typical_remarks": [
+        "Jeeves is fraud company by shopzilla.",
+        "What a rubbish and worst service supportashamed on shopzilla",
+        "Very poor customer servicethey don't helpknowingly disconnect the call"
+      ],
+      "risk": 0.256,
+      "category": "Product Queries",
+      "group": "POL"
+    },
+    "COD Refund Details": {
+      "count": 85,
+      "avg_csat": 3.953,
+      "pct_csat_le2": 22.35,
+      "median_response_min": 9.0,
+      "typical_remarks": [
+        "The customer support executive was good and his effort to solve the issue is appreciable.",
+        "Refund is too late",
+        "Not got money till now when i returned the parcel"
+      ],
+      "risk": 0.224,
+      "category": "Refund Related",
+      "group": "REF"
+    },
+    "Refund Enquiry": {
+      "count": 2665,
+      "avg_csat": 4.297,
+      "pct_csat_le2": 13.21,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "I am very happy ??",
+        "They put my call on hold but after sometime they disconnected without any information.",
+        "Very very very good"
+      ],
+      "risk": 0.132,
+      "category": "Refund Related",
+      "group": "REF"
+    },
+    "Refund Related Issues": {
+      "count": 1800,
+      "avg_csat": 4.136,
+      "pct_csat_le2": 17.33,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "I am happy to help",
+        "Thank you so much be with me boz i strongly believe in shopzilla policy.....",
+        "Refund process is not good team shopzilla"
+      ],
+      "risk": 0.173,
+      "category": "Refund Related",
+      "group": "REF"
+    },
+    "Damaged": {
+      "count": 475,
+      "avg_csat": 4.549,
+      "pct_csat_le2": 8.0,
+      "median_response_min": 9.0,
+      "typical_remarks": [
+        "Have faith in coustomar",
+        "Nothing, just solve my issue , returning related.",
+        "Thank you so much ma'am"
+      ],
+      "risk": 0.08,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Exchange / Replacement": {
+      "count": 896,
+      "avg_csat": 4.071,
+      "pct_csat_le2": 18.08,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "Not solved my issue",
+        "Worst experience with shopzilla services",
+        "Waste for requesting anything"
+      ],
+      "risk": 0.181,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Fraudulent User": {
+      "count": 4108,
+      "avg_csat": 4.595,
+      "pct_csat_le2": 6.38,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "Excellent customer care service",
+        "Thank you shopzilla customer care",
+        "Thanks for understanding my problem and helping me out"
+      ],
+      "risk": 0.064,
+      "category": "Returns",
+      "group": "FRD"
+    },
+    "General Enquiry (Returns)": {
+      "count": 10,
+      "avg_csat": 3.8,
+      "pct_csat_le2": 30.0,
+      "median_response_min": 8.0,
+      "typical_remarks": [
+        "Everything was good but my problem was not solved",
+        "Please resolve my problem"
+      ],
+      "risk": 0.3,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Missing": {
+      "count": 2556,
+      "avg_csat": 4.614,
+      "pct_csat_le2": 6.3,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "Please solve my problem.",
+        "Very good customer service support",
+        "Shopzilla app and it's all coustomer care services is very good service provided all time"
+      ],
+      "risk": 0.063,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Product related Issues": {
+      "count": 183,
+      "avg_csat": 4.486,
+      "pct_csat_le2": 8.74,
+      "median_response_min": 9.0,
+      "typical_remarks": [
+        "Make food items also returnable upon submitting pic of lower standard food delivered",
+        "Basumati rice me kida hea",
+        "Issue not solved, first solve the issues then ask reviews.thank you"
+      ],
+      "risk": 0.087,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Return request": {
+      "count": 8523,
+      "avg_csat": 4.613,
+      "pct_csat_le2": 5.48,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "Good way of talking",
+        "Customer service is good",
+        "Customer service is very good"
+      ],
+      "risk": 0.055,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Reverse Pickup Enquiry": {
+      "count": 22389,
+      "avg_csat": 4.189,
+      "pct_csat_le2": 15.86,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "My issue is not resolved",
+        "Customer service is very good",
+        "My problem is not solved"
+      ],
+      "risk": 0.159,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Self-Help": {
+      "count": 49,
+      "avg_csat": 4.204,
+      "pct_csat_le2": 16.33,
+      "median_response_min": 4.5,
+      "typical_remarks": [
+        "Service agents very good but the delivery agent beavers very very bad",
+        "Thanks you for shopzilla costumer care",
+        "The customer service agent was very polite and was helpful."
+      ],
+      "risk": 0.163,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Service Center - Service Denial": {
+      "count": 58,
+      "avg_csat": 3.224,
+      "pct_csat_le2": 39.66,
+      "median_response_min": 14.0,
+      "typical_remarks": [
+        "Issues with my phone he was forwarded to other customer care.",
+        "Customer executive not good and communication and skills very bad behaviour.",
+        "Policy is not good"
+      ],
+      "risk": 0.397,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Service Centres Related": {
+      "count": 1875,
+      "avg_csat": 4.118,
+      "pct_csat_le2": 18.13,
+      "median_response_min": 7.0,
+      "typical_remarks": [
+        "Good experience with shopzilla",
+        "Very very nice guy .",
+        "It's very bad experience with shopzilla i was never expected this."
+      ],
+      "risk": 0.181,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Technician Visit": {
+      "count": 378,
+      "avg_csat": 3.489,
+      "pct_csat_le2": 33.6,
+      "median_response_min": 10.0,
+      "typical_remarks": [
+        "Should take action fast..thank u",
+        "Delete in shopzilla account",
+        "Don't trying to make fulis peppers"
+      ],
+      "risk": 0.336,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Wrong": {
+      "count": 2597,
+      "avg_csat": 4.533,
+      "pct_csat_le2": 8.28,
+      "median_response_min": 6.0,
+      "typical_remarks": [
+        "Nice to talk to you",
+        "Customer service number plz available",
+        "Nice conversation good i will give rating for ?????"
+      ],
+      "risk": 0.083,
+      "category": "Returns",
+      "group": "RET"
+    },
+    "Account updation": {
+      "count": 150,
+      "avg_csat": 3.82,
+      "pct_csat_le2": 26.67,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Please respond as early as possible.",
+        "Plz delivery product good quantity.",
+        "Problem not solve.... shopzilla no good"
+      ],
+      "risk": 0.267,
+      "category": "Shopzilla Related",
+      "group": "ACC"
+    },
+    "General Enquiry (Shopzilla Related)": {
+      "count": 1683,
+      "avg_csat": 4.238,
+      "pct_csat_le2": 14.68,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "Interaction was awesome but policy is very bad can't unblock my account pay later",
+        "He is really nice and solved my problem very nicely .. thank you so much",
+        "Good behaviour costomer care"
+      ],
+      "risk": 0.147,
+      "category": "Shopzilla Related",
+      "group": "POL"
+    },
+    "Other Account Related Issues": {
+      "count": 22,
+      "avg_csat": 3.636,
+      "pct_csat_le2": 31.82,
+      "median_response_min": 7.0,
+      "typical_remarks": [
+        "Very nice performance customer support executive",
+        "I am happy because problem solved"
+      ],
+      "risk": 0.318,
+      "category": "Shopzilla Related",
+      "group": "ACC"
+    },
+    "Shopzila Premium Related": {
+      "count": 361,
+      "avg_csat": 4.438,
+      "pct_csat_le2": 9.97,
+      "median_response_min": 4.0,
+      "typical_remarks": [
+        "Customer support executive is very kind hearted",
+        "Please delevry every order timely",
+        "Thank you so much ji"
+      ],
+      "risk": 0.1,
+      "category": "Shopzilla Related",
+      "group": "ACC"
+    },
+    "Shopzilla Rewards": {
+      "count": 80,
+      "avg_csat": 4.35,
+      "pct_csat_le2": 10.0,
+      "median_response_min": 5.0,
+      "typical_remarks": [
+        "?? ???? ??? ???? ?? ???? ????? ????? ??? ???",
+        "Complain my money not refund",
+        "Try to resolve the grocery related issue asap."
+      ],
+      "risk": 0.1,
+      "category": "Shopzilla Related",
+      "group": "ACC"
+    },
+    "Signup Issues": {
+      "count": 489,
+      "avg_csat": 4.648,
+      "pct_csat_le2": 6.13,
+      "median_response_min": 7.0,
+      "typical_remarks": [
+        "Customer care is usually busy",
+        "Thank you shopzilla support teem",
+        "I thank you shopzilla my request completely working"
+      ],
+      "risk": 0.061,
+      "category": "Shopzilla Related",
+      "group": "ACC"
+    },
+    "Unable to Login": {
+      "count": 7,
+      "avg_csat": 2.429,
+      "pct_csat_le2": 57.14,
+      "median_response_min": 13.0,
+      "typical_remarks": [
+        "Sucks, can't even change the phone number or login to my own account"
+      ],
+      "risk": 0.571,
+      "category": "Shopzilla Related",
+      "group": "ACC"
+    }
+  }
+}

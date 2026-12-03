@@ -1,0 +1,7 @@
+.env
+data/.cache/
+__pycache__/
+graphify-out/cache/
+.impeccable/hook.cache.json
+.impeccable/shots/
+*.pyc

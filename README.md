@@ -1,0 +1,63 @@
+# Ship-Assist — Shopzilla shipping support AI
+
+Policy-grounded customer-support chat for a Flipkart-style marketplace, built on an 85,907-row
+customer-care dataset. Three LLMs behind an intent router and a 0.8 confidence gate.
+
+| Piece | Where |
+|---|---|
+| Models | LLM 1 Groq GPT-OSS 20B · LLM 2 Groq gpt-oss-120b · LLM 3 Groq Qwen3.8 27B (one Groq key) |
+| Policy (RAG corpus, 78 clauses) | `data/guidelines.md` · summary `docs/guidelines-summary.md` |
+| Backend (FastAPI) | `backend/` |
+| Chat UI | `frontend/` → http://127.0.0.1:8000/ |
+| How it works (route explorer, token savings, demo orders) | `frontend/architecture.html` → http://127.0.0.1:8000/architecture.html |
+| Architecture deck | `deck/` → http://127.0.0.1:8000/deck/ (also opens from the chat header) |
+| Architecture notes | `docs/ARCHITECTURE.md`, `docs/architecture.svg` |
+| Knowledge graph (graphify) | `graphify-out/` |
+
+## Run (PowerShell, from this folder)
+
+```powershell
+pip install -r requirements.txt
+```
+```powershell
+Copy-Item .env.example .env   # then paste your Groq key from https://console.groq.com/keys (the only key needed)
+```
+```powershell
+python -m backend.app
+```
+Open http://127.0.0.1:8000. With no key it runs in **offline mode** (deterministic extractive answers,
+same routing/guardrails) — the header shows which mode is active.
+
+Rebuild mined data (needs the CSV): `python scripts/build_data.py`
+Tests (offline, no keys): `python -m tests.run_tests`
+
+## Pipeline (per message)
+1. **PII redaction** (card, phone, OTP, Aadhaar, PAN, UPI, email) before anything reaches an LLM or the log
+2. **Prompt-injection filter** → refusal citing BOT-12.6
+3. **Order lookup tool** (`data/orders.json`, sampled from the dataset) → VERIFIED ORDER DATA block
+4. **Intent**: TF-IDF+LogReg ⊕ MiniLM kNN blend over 60 dataset sub-categories → hierarchical group backoff
+   → LLM 3 zero-shot fallback when < 0.8 → else `unclear` (→ LLM 2). Complexity signals: multi-intent, anger,
+   legal, fraud, safety, human request, value > ₹25k, repeat contact, CSAT-mined risk prior
+5. **Guardrail engine** (code, computed once per turn): goodwill min(₹200, 10%), 1/order, ₹500/30 days;
+   delay bands; refunds always → human (senior > ₹10k / COD / fraud / repeat / legal); return windows
+6. **Policy RAG**: BM25 + MiniLM → Reciprocal Rank Fusion → intent-group boost → must-include guardrail clauses
+7. **Memory**: > 6 messages → LLM 3 folds older turns incrementally into a structured summary; last 2 kept verbatim
+8. **Semantic answer cache** for generic questions (cos > 0.95, same intent, no order)
+9. **Router**: simple → LLM 1 (Groq GPT-OSS 20B); complex/unclear/L2 → LLM 2 (Groq `openai/gpt-oss-120b`, the largest model on Groq)
+10. **Output validator** strips unauthorised ₹ amounts, refund promises, credential requests
+11. **Confidence** = .35 self + .35 groundedness + .2 retrieval + .1 intent; **< 0.8**: LLM 1 → LLM 2 (draft + critique) → human ticket
+
+Measured (offline test suite): 42/42 checks pass (incl. mocked live Groq path); intent accuracy on hand-written paraphrases 0.80 (TF-IDF) → 0.90 (blend).
+All three LLMs run on Groq with one `GROQ_API_KEY`; live calls are implemented but need your key to exercise.
+
+Built by Aryan Agarwal — https://aryanagarwalsportfolio.vercel.app/
+
+## Tracking with graphify
+`graphify-out/` holds a knowledge graph of the code + policy (383 nodes, 740 edges; open `graphify-out/graph.html`).
+Keep it current after changes (no LLM needed):
+```powershell
+python -m graphify update .
+```
+Useful queries: `python -m graphify god-nodes`, `python -m graphify explain "decide()"`,
+`python -m graphify affected "compute_compensation()"` (what breaks if the money engine changes).
+Live re-indexing while you code: `python -m graphify watch .`
