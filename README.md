@@ -39,13 +39,15 @@ Tests (offline, no keys): `python -m tests.run_tests`
    → Summary LLM zero-shot fallback when < 0.8 → else `unclear` (→ Frontier LLM). Complexity signals: multi-intent, anger,
    legal, fraud, safety, human request, value > ₹25k, repeat contact, CSAT-mined risk prior
 5. **Guardrail engine** (code, computed once per turn): no compensation from the bot (any request → a person);
-   delay bands; refunds always → human (senior > ₹10k / COD / fraud / repeat / legal); return windows
+   return windows; delay rules. **Routine requests are done by the order system and confirmed by code (0 tokens):**
+   cancel an unshipped or 7+ day late order, book a return/replacement pickup, give refund status.
+   A person only for compensation, COD refund bank details, overdue or repeat refunds, fraud/legal/safety, "talk to a human"
 6. **Policy RAG**: BM25 + MiniLM → Reciprocal Rank Fusion → intent-group boost → must-include guardrail clauses
 7. **Memory**: > 6 messages → Summary LLM folds older turns incrementally into a structured summary; last 2 kept verbatim
 8. **Semantic answer cache** for generic questions (cos > 0.95, same intent, no order)
 9. **Router**: simple → Fast LLM (Groq GPT-OSS 20B); complex/unclear/L2 → Frontier LLM (Groq `openai/gpt-oss-120b`, the largest model on Groq)
 10. **Output validator** strips unauthorised ₹ amounts, refund promises, credential requests
-11. **Confidence** = .35 self + .35 groundedness + .2 retrieval + .1 intent; **< 0.8**: Fast LLM → Frontier LLM (draft + critique) → human ticket
+11. **Confidence** = .35 self + .35 groundedness + .2 retrieval + .1 intent; **< 0.8** after both LLMs: verified order facts + "reply if you still need help" (a person joins only on reply). Before that, Fast LLM → Frontier LLM (draft + critique).
 
 Measured (offline test suite): 42/42 checks pass (incl. mocked live Groq path); intent accuracy on hand-written paraphrases 0.80 (TF-IDF) → 0.90 (blend).
 All three LLMs run on Groq with one `GROQ_API_KEY`; live calls are implemented but need your key to exercise.

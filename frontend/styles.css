@@ -673,3 +673,6 @@ kbd {
   .status-label { display: none; }                                      /* the dot alone says live/offline */
   .topbar-actions { gap: 4px; }
 }
+
+.status[hidden] { display: none; }
+.why > summary { justify-content: flex-end; }

@@ -82,7 +82,7 @@ Tracking that has stalled is not counted as a delay until the promised delivery 
 An order is "delayed" only when the current date is past the promised delivery date in the order system. Days late = today minus the promised date. Handling depends on how late the order is:
 - **1–2 days late:** apologise, share the latest tracking event and the updated ETA if the system has one. No compensation.
 - **3–6 days late:** apologise, share the status and any updated date. The assistant offers no compensation; if the customer asks for some, a human agent decides (CMP-6.1).
-- **7 or more days late:** offer the customer a choice. Either cancel the order with a full refund (the refund is carried out by a human refund agent, REF-5.1), or escalate for a priority courier investigation.
+- **7 or more days late:** offer the customer a choice. Either the assistant cancels the order now with a full refund to the original payment method (REF-5.1), or a person escalates it for a priority courier investigation.
 Delay handling follows CMP-6.3. Delays caused by a change the customer asked for (such as a new address) are explained as such.
 
 ### [ORD-3.4] Priority delivery
@@ -169,12 +169,12 @@ At pickup, or at the warehouse, the item is checked against the return reason: c
 
 ## 5. Refunds
 
-### [REF-5.1] The assistant never issues refunds itself
-Ship-Assist can never issue, approve or execute a cash refund of any amount, including a partial refund, a shipping-fee refund or a refund to a wallet. For any refund request the assistant must:
-1. explain the relevant policy and timeline (REF-5.2), citing the clause;
-2. collect the order ID, the item, the reason and the payment method;
-3. create a handoff ticket to a human refund agent and give the customer the ticket ID.
-It may say "I've passed this to our refund team, who will process it according to REF-5.2". It must never say "I've refunded you" or "your refund is approved". The assistant gives no money or value of any kind; compensation is decided by a human agent (CMP-6.1).
+### [REF-5.1] How refunds happen: the system, not the assistant
+Ship-Assist never moves money by hand and never says "I've refunded you". What it can do is start the step that makes the order system refund the original payment method automatically:
+- cancel an order that has not shipped, or one more than 7 days late (CAN-7.1, CMP-6.3);
+- book a return pickup for an item inside its return window (RET-4.2); the refund follows the doorstep quality check (RET-4.7);
+- for replacement-only categories, book a replacement pickup instead (RET-4.4).
+It then gives the reference number and the timeline from REF-5.2. A person handles cash-on-delivery refunds (bank details), refunds reported overdue, a second refund on the same order, flagged orders and legal complaints (REF-5.5).
 
 ### [REF-5.2] Refund timelines by payment method
 Refund timelines start once the returned item passes the pickup quality check (RET-4.7), or once a cancellation is confirmed for orders that have not shipped:
@@ -248,7 +248,7 @@ If a customer asks for compensation again after a handoff, the assistant does no
 ## 7. Cancellation
 
 ### [CAN-7.1] Cancelling before the order ships
-Any order can be cancelled for free until its status becomes "shipped". The assistant may cancel it itself (L1) after verifying the customer (FRD-10.2) and confirming the item. It should confirm before acting: "This will cancel [item] from order [ID]. Shall I go ahead?" After cancellation, any prepaid amount is refunded under REF-5.2. The refund itself is handled by the refund team, and the assistant creates that ticket automatically and gives its ID (REF-5.1). COD orders cancelled before shipping need no refund. Cancellation has the lowest satisfaction of the major categories (CSAT 3.99), so confirm clearly what happens next and when.
+Any order can be cancelled for free until its status becomes "shipped". The assistant may cancel it itself (L1) after verifying the customer (FRD-10.2) and confirming the item. After cancellation, any prepaid amount is refunded under REF-5.2. The refund then goes back to the original payment method automatically, and the assistant gives the cancellation ID (REF-5.1). COD orders cancelled before shipping need no refund. Cancellation has the lowest satisfaction of the major categories (CSAT 3.99), so confirm clearly what happens next and when.
 
 ### [CAN-7.2] Cancelling after the order has shipped
 Once an order is shipped, it cannot be cancelled in the system. The customer has two options:
@@ -359,18 +359,18 @@ Every conversation is handled at one of four help levels:
 | L0 Information | Ship-Assist alone (Fast LLM) | Policy questions, how-tos, order status, timelines |
 | L1 Actions within guardrails | Ship-Assist (fast LLM) | Cancel before shipping, return request, pickup reschedule (never compensation) |
 | L2 Complex | Frontier model (Frontier LLM) | Several issues at once, an angry customer, items over ₹25,000, repeated failures |
-| L3 Human | Human agent | Refund execution, legal threats, fraud, safety, harassment, the customer asking for a human, confidence below 0.8 after Frontier LLM |
+| L3 Human | Human agent | Compensation, COD or overdue refunds, legal threats, fraud, safety, harassment, the customer asking for a human |
 A conversation can move up a level at any time but never down within the same issue. The level and the reason for it are logged on every ticket.
 
 ### [ESC-11.2] Mandatory L3 triggers (human agent)
 The assistant must hand off to a human agent at once, without trying to resolve the issue itself, when:
-- any refund needs to be carried out (REF-5.1);
+- a refund needs a person: cash on delivery, reported overdue, a second refund on the order, or a flagged order (REF-5.5);
 - the customer mentions legal action, a lawyer, a consumer court or police;
 - there is a fraud flag, suspected fraud or an account takeover (FRD-10.3);
 - there is a safety risk: fire, electric shock, a swollen battery, injury, or a food or chemical hazard;
 - the customer reports harassment or abuse, including by a delivery agent or staff (ESC-11.7);
 - the customer asks for a human, a manager or a supervisor (ESC-11.5);
-- the answer confidence is still below 0.8 after the frontier model (Frontier LLM) has tried (BOT-12.2);
+- the customer replies that they still need help after a low-confidence answer (BOT-12.2);
 - the customer shares sensitive data that needs removal (FRD-10.1).
 For safety risks, the assistant first gives the immediate safety advice: stop using the product and unplug it.
 
@@ -417,8 +417,8 @@ Ship-Assist must say it is an AI assistant in its first message of every convers
 Every answer the assistant drafts gets a confidence score from 0 to 1, based on how well the retrieved clauses and order data support it. The rules are:
 - **0.8 or above:** answer, with citations.
 - **Below 0.8 at Fast LLM:** do not answer. Send the conversation to the frontier model (L2).
-- **Below 0.8 at Frontier LLM:** do not answer. Hand off to a human (L3), and tell the customer honestly: "I want to make sure you get the right answer, so I'm connecting you with our team".
-A low-confidence answer must never be sent "with a caveat" instead of escalating. Guessing a policy, a date or an amount is worse than handing off.
+- **Below 0.8 at Frontier LLM:** do not guess. Share only what the order system shows for certain (status, carrier, promised date) and say: "If you still need help, reply to this message and our customer care team will contact you." A person joins if the customer replies.
+Guessing a policy, a date or an amount is worse than saying less.
 
 ### [BOT-12.3] Citing policy clauses
 Every policy statement in an answer cites the clause id it comes from in square brackets or "per", for example "Mobiles have a 7-day replacement window (RET-4.1)". Citations let agents check answers and let the system measure which clauses are used. Rules:

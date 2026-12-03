@@ -34,6 +34,8 @@ class Session:
     order_id: str | None = None
     prior_labels: list[str] = field(default_factory=list)
     tickets: list[str] = field(default_factory=list)
+    help_offered: bool = False      # last reply said: reply here if you still need help
+    order_overrides: dict = field(default_factory=dict)   # order_id -> status changed by an action in THIS chat
 
     @property
     def turns(self) -> int:

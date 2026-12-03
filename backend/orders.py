@@ -57,9 +57,10 @@ def describe(o: dict[str, Any]) -> dict[str, str]:
     late = days_late(o)
     if o["status"] == "refund_initiated":
         senior = price > SENIOR_REFUND_THRESHOLD or o.get("payment_mode") == "COD"
-        return {"scenario": "Refund in progress" + (" · senior agent" if senior else ""),
-                "lesson": f"Refunds are never executed by the bot. ₹{price:,} {o.get('payment_mode')} "
-                          f"{'crosses the senior-agent rule (> ₹10,000 or COD)' if senior else 'goes to a refund agent'}.",
+        return {"scenario": "Refund in progress" + (" · cash on delivery" if o.get("payment_mode") == "COD" else ""),
+                "lesson": (f"Cash on delivery: a person must confirm bank details before the refund, so this one goes "
+                           f"to customer care." if o.get("payment_mode") == "COD" else
+                           "Refund already started: the bot gives the status and timeline; a person steps in only if it is overdue."),
                 "expect": "Human agent", "try": f"I still haven't received my refund for {short}"}
     if price > HIGH_VALUE_THRESHOLD:
         rc = return_window_check(o)
@@ -70,8 +71,8 @@ def describe(o: dict[str, Any]) -> dict[str, str]:
                 "expect": "Frontier LLM", "try": f"my {short} phone arrived damaged, what are my options?"}
     if late > DELAY_COMP_MAX:
         return {"scenario": f"{late} days late",
-                "lesson": "7+ days late: no SuperCoins. The customer is offered cancel + full refund or escalation, "
-                          "so it goes to a human.", "expect": "Human agent", "try": f"my order {short} still hasn't come"}
+                "lesson": "7+ days late: the bot offers to cancel it now with a full refund. Reply \"cancel\" and the "
+                          "order system does it, no person needed.", "expect": "Fast LLM", "try": f"my order {short} still hasn't come"}
     if late > DELAY_NONE_MAX:
         return {"scenario": f"{late} days late",
                 "lesson": "The bot explains the delay and the order status. It never grants compensation: if the "
@@ -79,8 +80,8 @@ def describe(o: dict[str, Any]) -> dict[str, str]:
                 "expect": "Fast LLM", "try": f"my order {short} is late, where is it?"}
     if o["status"] == "placed":
         return {"scenario": "Not shipped yet",
-                "lesson": "Cancelling before dispatch is free (policy 7.1). A prepaid refund still goes to a human "
-                          "refund agent.", "expect": "Human agent", "try": f"please cancel my order {short}"}
+                "lesson": "Not shipped yet, so the order system cancels it on the spot and refunds the original "
+                          "payment automatically.", "expect": "Order system", "try": f"please cancel my order {short}"}
     return {"scenario": o["status"].replace("_", " ").capitalize(),
             "lesson": "A plain status question: the cheapest path. The fast LLM answers from verified order "
                       "data; no frontier call.", "expect": "Fast LLM", "try": f"when will my parcel {short} arrive?"}
@@ -94,3 +95,14 @@ def order_block(order: dict[str, Any] | None) -> str:
     lines = [f"{k}: {order.get(k)}" for k in keep if order.get(k) is not None]
     return ("Logged-in session: customer identity is already verified per FRD-10.2 - do NOT ask for "
             "phone digits or other verification.\n" + "\n".join(lines))
+
+
+def apply_action(order: dict[str, Any], kind: str, *, commit: bool, overrides: dict | None = None) -> str:
+    """The 'order system' side of an automated action. Returns the reference number.
+    The change is recorded per chat session (overrides), never in the shared mock database, so every
+    visitor of the public demo starts from the same orders. Dry runs (commit=False) record nothing."""
+    import random
+    ref = ("CN-" if kind == "cancel_order" else "RP-") + str(random.randint(100000, 999999))
+    if commit and overrides is not None:
+        overrides[order["order_id"]] = "cancelled" if kind == "cancel_order" else "return_pickup_scheduled"
+    return ref

@@ -3,772 +3,309 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ship-Assist Architecture</title>
-<meta name="description" content="How Ship-Assist answers Shopzilla shipping questions: policy RAG, intent routing, three LLMs, a confidence cascade and deterministic money guardrails.">
+<title>Ship-Assist Overview</title>
+<meta name="description" content="Ship-Assist in six slides: an AI support chat for a shipping marketplace that does routine requests in code, answers questions with the cheapest capable model, and hands money and risk to a person.">
 <meta name="color-scheme" content="light">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{
-  /* sage-cream ground, near-black ink, lilac fills, deep green for success */
+  /* sage-cream ground, near-black ink, lilac fills, deep plum accent, deep green for success */
   --bg:#E5E4CF; --bg-2:#DAD9C2; --surface:#F1F0E2;
-  --ink:#1B1B1B; --ink-2:#36362F; --muted:#4D4D45; --faint:#77776B;
+  --ink:#1B1B1B; --ink-2:#36362F; --muted:#4D4D45;
   --line:#CBCAB4; --line-2:#A3A28D;
   --accent:#6A2D86; --accent-ink:#55216D; --accent-soft:#F0D8FB;
   --human:#9A4A10; --human-soft:#F2DCC2;
-  --good:#2E7041; --on-accent:#FFFFFF;
-  --sel:rgba(31,79,168,.18);
+  --good:#2E7041; --good-soft:#E0ECDC; --on-accent:#FFFFFF;
+  --sel:rgba(106,45,134,.20);
   --sans:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
   --ease:cubic-bezier(.2,.8,.2,1); --enter:cubic-bezier(.22,1,.36,1);
-  --pad-x:clamp(16px,4.5vw,72px);
+  --pad-x:clamp(16px,5vw,88px);
   color-scheme:light;
 }
 :root[data-theme="dark"]{
   --bg:#1B1B16; --bg-2:#25251E; --surface:#25251E;
-  --ink:#EDEBDC; --ink-2:#D0CEBE; --muted:#AEAC9C; --faint:#76756A;
+  --ink:#EDEBDC; --ink-2:#D0CEBE; --muted:#AEAC9C;
   --line:#34342B; --line-2:#4A4A3E;
   --accent:#D9B8EC; --accent-ink:#E8D2F5; --accent-soft:#3A2A44;
-  --human:#F0A866; --human-soft:#3A2A18; --good:#7CCB95; --on-accent:#1B1B16;
-  --sel:rgba(143,178,245,.28);
+  --human:#F0A866; --human-soft:#3A2A18; --good:#7CCB95; --good-soft:#1F3324; --on-accent:#1B1B16;
+  --sel:rgba(217,184,236,.28);
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;
-  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;
-  font-variant-numeric:tabular-nums}
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow:hidden;font-variant-numeric:tabular-nums}
 ::selection{background:var(--sel);color:inherit}
 a{color:var(--accent-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;
   transition:text-decoration-thickness .15s var(--ease)}
 a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
-code,.mono{font-family:var(--mono);font-size:.9em}
 h1,h2,h3,p{margin:0}
-h1,h2{text-wrap:balance;letter-spacing:-.02em}
+h1,h2{text-wrap:balance}
 p{text-wrap:pretty}
+.ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- chrome */
-.progress{position:fixed;inset:0 0 auto 0;height:3px;background:transparent;z-index:20}
-.progress i{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);
-  transition:transform .24s var(--ease)}
+.progress{position:fixed;inset:0 0 auto 0;height:3px;z-index:20}
+.progress i{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);transition:transform .24s var(--ease)}
 .chrome{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;align-items:center;gap:12px;
   padding:10px var(--pad-x) max(10px,env(safe-area-inset-bottom));pointer-events:none}
 .chrome > *{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-right:auto;min-width:0}
 .brand svg{width:18px;height:18px;flex:none}
-.brand b{color:var(--ink);font-weight:600}
-.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand b{color:var(--ink);font-weight:600;white-space:nowrap}
 .count{font-family:var(--mono);font-size:12.5px;color:var(--muted);min-width:4.5em;text-align:center}
 .count b{color:var(--ink);font-weight:500}
 .btn{appearance:none;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);
   width:36px;height:36px;border-radius:8px;display:grid;place-items:center;cursor:pointer;
-  transition:transform .15s var(--ease),border-color .15s var(--ease),background .15s var(--ease)}
+  transition:transform .15s var(--ease),border-color .15s var(--ease)}
 .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .btn:disabled{opacity:.4;cursor:default}
 @media (pointer:coarse){.btn{width:44px;height:44px}}
-@media (hover:hover) and (pointer:fine){
-  .btn:not(:disabled):hover{transform:translateY(-1px);border-color:var(--ink-2)}
-}
+@media (hover:hover) and (pointer:fine){.btn:not(:disabled):hover{transform:translateY(-1px);border-color:var(--ink-2)}}
 .btn:not(:disabled):active{transform:scale(.985) translateY(1px);transition-duration:.09s}
 
 /* ---------- slides */
 .deck{position:fixed;inset:0}
 .slide{position:absolute;inset:0;display:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-  padding:clamp(28px,6vh,72px) var(--pad-x) 76px}
+  padding:clamp(32px,8vh,88px) var(--pad-x) 84px}
 .slide.is-active{display:flex}
-.slide > .in{margin:auto;width:100%;max-width:1200px}
+.slide > .in{margin:auto;width:100%;max-width:1120px}
 .slide.is-active > .in{animation:enter .5s var(--enter) both}
 @keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
-.h2{font-size:clamp(26px,3.4vw,44px);line-height:1.1;font-weight:600;max-width:22ch}
-.lede{font-size:clamp(16px,1.35vw,19px);color:var(--ink-2);max-width:62ch;margin-top:14px}
-.head{margin-bottom:clamp(20px,4vh,40px)}
-.small{font-size:13.5px;color:var(--muted)}
-.rule{border:0;border-top:1px solid var(--line);margin:0}
-.k{font-family:var(--mono);font-size:.82em;padding:.08em .42em;border:1px solid var(--line-2);border-radius:5px;
-  background:var(--surface);color:var(--ink);white-space:nowrap}
-.k-llm{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);color:var(--accent-ink)}
-.k-hum{border-color:color-mix(in srgb,var(--human) 45%,transparent);background:var(--human-soft);color:var(--human)}
-.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(24px,5vw,72px);align-items:start}
+.h2{font-size:clamp(30px,4.4vw,56px);line-height:1.06;font-weight:600;letter-spacing:-.025em;max-width:20ch}
+.sub{font-size:clamp(16px,1.5vw,20px);color:var(--ink-2);margin-top:14px;max-width:46ch}
+.head{margin-bottom:clamp(28px,6vh,60px)}
+.note{margin-top:clamp(22px,4vh,36px);font-size:clamp(15px,1.25vw,17px);color:var(--ink-2)}
+.note b{color:var(--ink);font-weight:600}
 
 /* ---------- 1 title */
-.title-wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(28px,5vw,80px);align-items:center}
-.title-wrap h1{font-size:clamp(48px,7.6vw,104px);line-height:.95;letter-spacing:-.04em;font-weight:700}
-.title-wrap h1 span{display:block}
-.title-wrap .lede{font-size:clamp(17px,1.6vw,22px);margin-top:22px;max-width:30ch;color:var(--ink-2)}
-.byline{margin-top:34px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font-size:15px;color:var(--muted)}
+.title{display:grid;grid-template-columns:1.2fr .8fr;gap:clamp(32px,6vw,96px);align-items:center}
+.title h1{font-size:clamp(52px,8.4vw,116px);line-height:.95;letter-spacing:-.04em;font-weight:700}
+.title .sub{font-size:clamp(18px,1.8vw,24px);max-width:24ch;margin-top:20px}
+.byline{margin-top:36px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:15.5px;color:var(--muted)}
 .byline strong{color:var(--ink);font-weight:600}
-.hint{margin-top:28px;font-size:13px;color:var(--muted)}
-.hint .k{font-size:11.5px;color:var(--muted)}
-.is-active .t-l{animation:enter .7s var(--enter) both}
-.is-active .t-l:nth-child(2){animation-delay:.08s}
-.is-active .t-2{animation:enter .7s .18s var(--enter) both}
-.is-active .t-3{animation:enter .7s .28s var(--enter) both}
-.mock{background:var(--surface);border:1px solid var(--line);border-radius:14px;
-  box-shadow:0 1px 2px rgba(0,0,0,.04),0 18px 40px -18px rgba(20,24,30,.25);overflow:hidden;font-size:14px}
-.mock-top{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px}
-.mock-top b{font-weight:600}
-.mock-top .dot{width:8px;height:8px;border-radius:50%;background:var(--good)}
-.mock-top .r{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
-.mock-body{padding:16px;display:grid;gap:12px}
-.msg{max-width:88%;padding:10px 13px;border-radius:12px;line-height:1.45}
+.is-active .t-1{animation:enter .7s var(--enter) both}
+.is-active .t-2{animation:enter .7s .12s var(--enter) both}
+.is-active .t-3{animation:enter .7s .24s var(--enter) both}
+.chat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 20px 44px -22px rgba(20,24,30,.28);font-size:15px}
+.msg{max-width:86%;padding:10px 14px;border-radius:14px;line-height:1.45}
 .msg.u{justify-self:end;background:var(--accent);color:var(--on-accent);border-bottom-right-radius:4px}
 .msg.b{background:var(--bg-2);border-bottom-left-radius:4px}
-.meta{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
-.meta .k{font-size:11px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;color:var(--good);
+  border:1px solid color-mix(in srgb,var(--good) 45%,transparent);background:var(--good-soft);border-radius:999px;padding:3px 10px;justify-self:start}
+.tag svg{width:14px;height:14px}
 
 /* ---------- 2 problem */
-.bars{display:grid;gap:14px}
-.bar-row{display:grid;grid-template-columns:minmax(118px,9.5em) 1fr 4.2em;gap:12px;align-items:center;font-size:14.5px}
-.bar-row .v{font-family:var(--mono);font-size:13.5px;text-align:right}
-.track{height:14px;position:relative}
-.fill{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:2px 4px 4px 2px;
-  transform-origin:0 50%;transition:opacity .15s var(--ease)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,4vw,56px)}
+.stat{border-top:1.5px solid var(--ink);padding-top:18px}
+.stat .n{display:block;font-size:clamp(44px,6.4vw,88px);line-height:1;font-weight:600;letter-spacing:-.04em}
+.stat p{margin-top:12px;font-size:clamp(15px,1.35vw,18px);color:var(--ink-2);max-width:22ch}
+
+/* ---------- 3 flow */
+.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(14px,2.4vw,32px)}
+.flow li{position:relative}
+.flow .dot{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);
+  border:1.5px solid var(--ink);color:var(--ink)}
+.flow li:not(:last-child)::after{content:"";position:absolute;top:30px;left:72px;right:calc(-1 * clamp(14px,2.4vw,32px) + 12px);
+  border-top:1.5px solid var(--line-2)}
+.flow h3{margin-top:20px;font-size:clamp(19px,1.8vw,24px);font-weight:600;letter-spacing:-.01em}
+.flow p{margin-top:6px;font-size:clamp(15px,1.25vw,17px);color:var(--muted);max-width:20ch}
+
+/* ---------- 4 ladder */
+.ladder{display:grid;gap:0}
+.rung{display:grid;grid-template-columns:minmax(150px,15em) 1fr 8.5em;gap:clamp(12px,2vw,28px);align-items:center;
+  padding:16px 0;border-top:1px solid var(--line)}
+.rung:last-child{border-bottom:1px solid var(--line)}
+.rung b{display:block;font-size:clamp(17px,1.5vw,20px);font-weight:600}
+.rung span.w{display:block;font-size:14.5px;color:var(--muted);line-height:1.35}
+.rung .v{font-family:var(--mono);font-size:clamp(15px,1.3vw,18px);text-align:right;white-space:nowrap}
+.track{height:18px;position:relative}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;border:1.5px solid var(--ink);background:var(--accent-soft);transform-origin:0 50%}
 .is-active .fill{animation:grow .9s var(--enter) both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.bar-row.dim .fill{background:var(--line-2)}
-.bar-row:hover .fill{opacity:.82}
-.chart-title{font-size:14px;font-weight:600;margin-bottom:14px;display:flex;justify-content:space-between;gap:12px}
-.chart-title span{font-weight:400;color:var(--muted)}
-.facts{display:grid;gap:0}
-.fact{display:grid;grid-template-columns:6.2em 1fr;gap:16px;padding:16px 0;border-top:1px solid var(--line);align-items:baseline}
-.fact:last-child{border-bottom:1px solid var(--line)}
-.fact .n{font-family:var(--mono);font-size:clamp(22px,2.2vw,30px);font-weight:500;letter-spacing:-.02em;line-height:1}
-.fact p{font-size:15px;color:var(--ink-2)}
-.fact p b{color:var(--ink);font-weight:600}
-.takeaway{margin-top:28px;font-size:clamp(16px,1.4vw,19px);max-width:60ch}
-.takeaway b{font-weight:600}
+.fill.zero{width:6px;border-color:var(--good);background:var(--good)}
+.fill.hum{width:6px;border-color:var(--human);background:var(--human)}
+.rung.naive{border-top:1.5px dashed var(--line-2)}
+.rung.naive .fill{background:var(--bg-2);border-color:var(--muted);border-style:dashed}
+.rung.naive b,.rung.naive .v{color:var(--muted)}
+.v.good{color:var(--good)}
 
-/* ---------- 3 diagram */
-.arch-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg);
-  scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
-.arch{display:block;width:100%;height:auto;min-width:880px;max-height:calc(100vh - 300px)}
-.arch .d-bg{fill:var(--bg)}
-.arch text{font-family:var(--sans)}
-.arch .d-mono{font-family:var(--mono)}
-.arch .d-t{fill:var(--ink);font-weight:600}
-.arch .d-s{fill:var(--muted);font-size:13px}
-.arch .d-el{fill:var(--muted);font-size:12.5px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
-.arch .d-el-group{font-size:12px;letter-spacing:.04em}
-.arch .d-el-llm{fill:var(--accent)} .arch .d-el-hum{fill:var(--human)} .arch .d-el-legend{fill:var(--ink)}
-.arch .d-node{fill:var(--surface);stroke:var(--line-2);stroke-width:1.2}
-.arch .d-actor{fill:var(--bg-2);stroke:var(--faint);stroke-width:1.2}
-.arch .d-guard{fill:var(--surface);stroke:var(--ink);stroke-width:1.8}
-.arch .d-gate{fill:var(--surface);stroke:var(--accent);stroke-width:2.2}
-.arch .d-llm{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.4}
-.arch .d-human{fill:var(--human-soft);stroke:var(--human);stroke-width:1.6}
-.arch .d-store{fill:var(--bg-2);stroke:var(--faint);stroke-width:1.2}
-.arch .d-store-rim{fill:none;stroke:var(--faint);stroke-width:1.2}
-.arch .d-group{fill:none;stroke:var(--line-2);stroke-width:1.2;stroke-dasharray:5 4}
-.arch .d-e{fill:none;stroke:var(--muted);stroke-width:1.5}
-.arch .d-e-llm{stroke:var(--accent);stroke-dasharray:6 4}
-.arch .d-e-hum{stroke:var(--human);stroke-width:1.8}
-.arch .d-e-dash{stroke-dasharray:6 4}
-.arch .d-e-data{stroke:var(--faint);stroke-dasharray:3 3;stroke-width:1.3}
-.arch .d-m{fill:var(--muted)} .arch .d-m-llm{fill:var(--accent)} .arch .d-m-hum{fill:var(--human)} .arch .d-m-data{fill:var(--faint)}
-.arch-key{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px;font-size:13.5px;color:var(--muted)}
-.arch-key b{color:var(--ink);font-weight:600}
-.scroll-hint{display:none;font-size:12.5px;color:var(--muted);margin-top:8px}
+/* ---------- 5 safe */
+.points{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.points li{display:grid;grid-template-columns:56px 1fr;gap:20px;align-items:center;padding:22px 0;border-top:1px solid var(--line)}
+.points li:last-child{border-bottom:1px solid var(--line)}
+.points .dot{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);border:1.5px solid var(--ink)}
+.points h3{font-size:clamp(20px,2vw,28px);font-weight:600;letter-spacing:-.015em;line-height:1.2}
+.points p{margin-top:4px;font-size:clamp(15px,1.3vw,17px);color:var(--muted)}
 
-/* ---------- 4 lifecycle */
-.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);column-gap:clamp(20px,3vw,44px);counter-reset:s}
-.steps li{counter-increment:s;padding:16px 0 18px;border-top:1px solid var(--line);display:grid;grid-template-columns:2.2em 1fr;gap:4px 10px}
-.steps li::before{content:counter(s);font-family:var(--mono);font-size:13px;color:var(--accent);padding-top:3px;grid-row:span 2}
-.steps h3{font-size:16.5px;font-weight:600;line-height:1.3}
-.steps p{font-size:14.5px;color:var(--muted);line-height:1.45}
-.steps li.hum::before{color:var(--human)}
-
-/* ---------- 5 RAG */
-.flow{list-style:none;margin:0;padding:0;display:grid;gap:0}
-.flow li{display:grid;grid-template-columns:22px 1fr;gap:14px;position:relative;padding-bottom:16px}
-.flow li::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--accent);background:var(--bg);margin:6px 0 0 6px;z-index:1}
-.flow li::after{content:"";position:absolute;left:10.5px;top:17px;bottom:-4px;width:1.5px;background:var(--line-2)}
-.flow li:last-child::after{display:none}
-.flow li.g::before{border-color:var(--ink);border-radius:2px}
-.flow b{font-weight:600}
-.flow p{font-size:14.5px;color:var(--muted)}
-.flow .t{font-size:16px}
-.chunk{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;font-family:var(--mono);font-size:13px;line-height:1.6;color:var(--ink-2);overflow-x:auto;white-space:pre-wrap}
-.chunk .h{color:var(--ink);font-weight:600}
-.chunk .c{color:var(--muted)}
-.formula{margin-top:20px;font-family:var(--mono);font-size:clamp(14px,1.3vw,17px);padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow-x:auto;white-space:nowrap}
-.formula .lbl{display:block;font-family:var(--sans);font-size:13px;color:var(--muted);margin-bottom:6px;white-space:normal}
-.contract{margin-top:20px;display:grid;gap:8px;font-size:15px}
-.contract div{display:flex;gap:10px;align-items:baseline}
-.contract svg{width:16px;height:16px;flex:none;transform:translateY(3px);fill:none;stroke:var(--good);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.contract .x svg{stroke:var(--human)}
-
-/* ---------- tables */
-table{border-collapse:collapse;width:100%;font-size:14.5px}
-th,td{text-align:left;vertical-align:top;padding:11px 14px 11px 0;border-top:1px solid var(--line)}
-thead th{font-size:12.5px;font-weight:500;color:var(--muted);border-top:0;padding-top:0}
-tbody tr:last-child td,tbody tr:last-child th{border-bottom:1px solid var(--line)}
-td.r{text-align:right;padding-right:0;font-family:var(--mono);white-space:nowrap}
-tbody th{font-weight:600}
-.tbl-scroll{overflow-x:auto}
-
-/* ---------- 6 classifier */
-.spec{display:grid;gap:18px}
-.spec .line{display:grid;grid-template-columns:7.5em 1fr;gap:14px;font-size:15px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-.spec .line span:first-child{color:var(--muted);font-size:13.5px;padding-top:1px}
-.outcomes{margin-top:22px;display:grid;gap:10px;font-size:15px}
-.outcomes div{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:baseline}
-
-/* ---------- 7 models */
-.models thead th{font-size:13px}
-.models td,.models th{padding-right:22px}
-.models .mname{font-size:clamp(17px,1.6vw,21px);font-weight:600;display:block;color:var(--ink);letter-spacing:-.01em}
-.models .tag{font-family:var(--mono);font-size:12px;color:var(--accent)}
-.models td:first-child{color:var(--muted);font-size:13.5px;width:7.5em}
-.models td{color:var(--ink-2)}
-
-/* ---------- 8 cascade */
-.weights{display:flex;height:44px;gap:2px;margin:6px 0 10px}
-.weights div{display:flex;align-items:center;padding:0 12px;font-family:var(--mono);font-size:13px;color:var(--ink);
-  background:color-mix(in srgb,var(--accent) var(--a),var(--surface));border-radius:3px;white-space:nowrap;overflow:hidden}
-.weights div:first-child{border-radius:4px 3px 3px 4px}.weights div:last-child{border-radius:3px 4px 4px 3px;padding:0 6px;justify-content:center}
-.wlabels{display:grid;grid-template-columns:35fr 35fr 20fr 10fr;gap:2px;font-size:13px;color:var(--muted)}
-.wlabels b{display:block;color:var(--ink);font-weight:600;font-size:14px}
-.wlabels div{padding-right:8px}
-.cascade{margin-top:30px;display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;gap:0}
-.stage{border:1px solid var(--line-2);border-radius:12px;padding:16px 18px;background:var(--surface)}
-.stage h3{font-size:16px;font-weight:600}
-.stage p{font-size:14px;color:var(--muted);margin-top:4px}
-.stage.llm{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:var(--accent-soft)}
-.stage.hum{border-color:color-mix(in srgb,var(--human) 50%,transparent);background:var(--human-soft)}
-.gate{display:grid;place-items:center;padding:0 10px;text-align:center;font-size:12.5px;color:var(--muted);min-width:96px}
-.gate svg{width:44px;height:16px;stroke:var(--muted);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.gate b{display:block;font-family:var(--mono);color:var(--ink);font-weight:500;font-size:13px}
-.ship{margin-top:16px;font-size:14.5px;color:var(--ink-2)}
-
-/* ---------- 9 guardrails */
-.bands{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:10px 0 4px}
-.bands div{padding:12px 14px;background:var(--bg-2);font-size:14px}
-.bands div:first-child{border-radius:8px 0 0 8px}.bands div:last-child{border-radius:0 8px 8px 0}
-.bands b{display:block;font-family:var(--mono);font-size:13px;font-weight:500;color:var(--ink)}
-.bands span{color:var(--ink-2)}
-.cap{font-family:var(--mono);font-size:clamp(17px,1.7vw,22px);margin:4px 0 6px;letter-spacing:-.01em}
-.levels{display:grid;gap:0;margin-top:8px}
-.levels div{display:grid;grid-template-columns:2.6em 1fr auto;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}
-.levels div:last-child{border-bottom:1px solid var(--line)}
-.levels b{font-family:var(--mono);font-weight:500}
-.levels .who{font-size:12.5px;color:var(--muted);text-align:right}
-.sub-h{font-size:14px;font-weight:600;margin:22px 0 4px}
-.sub-h:first-child{margin-top:0}
-.plain{margin:6px 0 0;padding-left:18px;font-size:14.5px;color:var(--ink-2);display:grid;gap:5px}
-
-/* ---------- 10 novel */
-.novel{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(24px,4vw,64px)}
-.novel li{padding:15px 0;border-top:1px solid var(--line)}
-.novel h3{font-size:16.5px;font-weight:600;line-height:1.3}
-.novel p{font-size:14.5px;color:var(--muted);margin-top:3px}
-.novel li.lead{grid-column:1 / -1;padding:18px 0 20px}
-.novel li.lead h3{font-size:clamp(19px,1.9vw,24px)}
-.novel li.lead p{font-size:15.5px;color:var(--ink-2);max-width:80ch}
-
-/* ---------- 11 close */
-.close h2{font-size:clamp(30px,4.2vw,56px)}
-.stack{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.stack .k{font-size:13px;padding:.3em .6em}
-.term{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;
-  font-family:var(--mono);font-size:13px;line-height:1.75;overflow-x:auto;white-space:pre;color:var(--ink-2)}
-.term .c{color:var(--muted)}
-.term .p{color:var(--accent);user-select:none}
-.portfolio{margin-top:34px;padding-top:22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}
+/* ---------- 6 try */
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.cta a{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;border-radius:12px;font-size:17px;font-weight:600;
+  text-decoration:none;border:1.5px solid var(--ink);transition:transform .15s var(--ease),background .15s var(--ease)}
+.cta a svg{width:20px;height:20px}
+.cta .pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cta .sec{background:var(--surface);color:var(--ink)}
+@media (hover:hover) and (pointer:fine){.cta a:hover{transform:translateY(-1px)}.cta .sec:hover{background:var(--accent-soft)}}
+.cta a:active{transform:scale(.985) translateY(1px);transition-duration:.09s}
+.stack{margin-top:28px;font-family:var(--mono);font-size:clamp(15px,1.3vw,17px);color:var(--ink-2)}
+.portfolio{margin-top:clamp(36px,7vh,64px);padding-top:22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
 .portfolio .who{font-size:clamp(18px,1.7vw,22px);font-weight:600}
-.portfolio a{font-size:clamp(15px,1.3vw,17px);word-break:break-all}
+.portfolio a{font-size:clamp(15px,1.3vw,17px);overflow-wrap:anywhere}
 
 /* ---------- responsive */
-@media (max-width:1000px){
-  .steps{grid-template-columns:1fr 1fr}
-}
-@media (max-width:860px){
-  .title-wrap,.grid2{grid-template-columns:1fr}
-  .novel{grid-template-columns:1fr}
-  .cascade{grid-template-columns:1fr;gap:0}
-  .gate{padding:8px 0;min-width:0}
-  .gate svg{transform:rotate(90deg);width:28px;height:16px;margin:4px 0}
-  .scroll-hint{display:block}
-  .arch{max-height:none}
+@media (max-width:900px){
+  .title{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr 1fr;row-gap:36px}
+  .flow li:nth-child(2)::after{display:none}
 }
 @media (max-width:620px){
-  .steps{grid-template-columns:1fr}
-  .bands{grid-template-columns:1fr}
-  .bands div:first-child{border-radius:8px 8px 0 0}.bands div:last-child{border-radius:0 0 8px 8px}
   .brand span{display:none}
+  .slide{padding-top:32px}
+  .stats{grid-template-columns:1fr;gap:22px}
+  .stat{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:baseline;padding-top:14px}
+  .stat .n{font-size:44px;min-width:3.1em}
+  .stat p{margin-top:0}
+  .flow{grid-template-columns:1fr;row-gap:0}
+  .flow li{display:grid;grid-template-columns:52px 1fr;column-gap:18px;padding-bottom:22px}
+  .flow .dot{width:52px;height:52px;grid-row:span 2}
+  .flow li::after{display:none}
+  .flow li:not(:last-child)::before{content:"";position:absolute;left:26px;top:58px;bottom:4px;border-left:1.5px solid var(--line-2)}
+  .flow h3{margin-top:4px}
+  .flow p{margin-top:2px}
+  .rung{grid-template-columns:1fr auto;row-gap:8px;padding:13px 0}
+  .rung .track{grid-column:1 / -1;grid-row:2}
+  .rung .v{grid-row:1;grid-column:2}
+  .points li{grid-template-columns:44px 1fr;gap:16px;padding:18px 0}
+  .points .dot{width:44px;height:44px}
+  .points .dot .ico{width:20px;height:20px}
+  .cta a{width:100%;justify-content:center}
+}
+@media (max-height:720px) and (min-width:621px){
   .slide{padding-top:28px}
-  .wlabels{font-size:11.5px}.wlabels b{font-size:12.5px}
-  .weights div{padding:0 6px;font-size:12px}
-  .models td,.models th{padding-right:14px}
-  .fact{grid-template-columns:5.2em 1fr}
+  .head{margin-bottom:24px}
+  .rung{padding:11px 0}
 }
-@media (max-height:760px) and (min-width:861px){
-  .slide{padding-top:28px}
-  .head{margin-bottom:20px}
-  .steps li{padding:11px 0 12px}
-  .novel li{padding:11px 0}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important}
-}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- print: one slide per page */
 @media print{
   @page{size:13.333in 7.5in;margin:0}
   :root,:root[data-theme="dark"]{
-    --bg:#FFFFFF;--bg-2:#F1F0EC;--surface:#FFFFFF;--ink:#15181C;--ink-2:#3A3F47;--muted:#565C66;--faint:#8B8F96;
-    --line:#DCDAD3;--line-2:#B9BBB4;--accent:#6A2D86;--accent-ink:#55216D;--accent-soft:#F0D8FB;--human:#A34A0A;--human-soft:#FCEBDD;
-    color-scheme:light}
+    --bg:#FFFFFF;--bg-2:#F1F0EC;--surface:#FFFFFF;--ink:#15181C;--ink-2:#3A3F47;--muted:#565C66;
+    --line:#DCDAD3;--line-2:#B9BBB4;--accent:#6A2D86;--accent-ink:#55216D;--accent-soft:#F0D8FB;
+    --human:#A34A0A;--human-soft:#FCEBDD;--good:#2E7041;--good-soft:#E3EFE0;--on-accent:#FFFFFF;color-scheme:light}
   html,body{height:auto;overflow:visible;background:#fff}
-  .chrome,.progress,.hint,.scroll-hint{display:none!important}
+  .chrome,.progress{display:none!important}
   .deck{position:static}
-  .slide{position:relative;display:flex!important;height:7.5in;width:13.333in;overflow:hidden;
-    padding:.5in .6in;break-after:page;page-break-after:always;font-size:14px}
+  .slide{position:relative;display:flex!important;height:7.5in;width:13.333in;overflow:hidden;padding:.6in .8in;break-after:page;page-break-after:always}
   .slide:last-child{break-after:auto;page-break-after:auto}
-  .slide > .in{animation:none!important}
-  .fill,.t-l,.t-2,.t-3{animation:none!important}
-  .arch{min-width:0;max-height:5.6in}
-  .arch-wrap{overflow:visible}
-  * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .slide > .in,.fill,.t-1,.t-2,.t-3{animation:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
 <body>
 <div class="progress" aria-hidden="true"><i id="bar"></i></div>
 
-<main class="deck" id="deck" aria-roledescription="slide deck" aria-label="Ship-Assist architecture deck">
+<main class="deck" id="deck" aria-roledescription="slide deck" aria-label="Ship-Assist overview">
 
-<!-- 1 -->
+<!-- 1 title -->
 <section class="slide" aria-roledescription="slide" aria-label="Title">
- <div class="in title-wrap">
+ <div class="in title">
   <div>
-   <h1><span class="t-l">Ship-Assist</span></h1>
-   <p class="lede t-2">An AI support agent for Shopzilla shipping questions. Grounded in written policy, gated by confidence, and never trusted with money.</p>
-   <div class="byline t-3">
-    <span>Built by <strong>Aryan Agarwal</strong></span>
-    <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">aryanagarwalsportfolio.vercel.app</a>
-   </div>
-   <p class="hint t-3">Navigate with <span class="k">←</span> <span class="k">→</span> <span class="k">Space</span> or swipe.</p>
+   <h1 class="t-1">Ship-Assist</h1>
+   <p class="sub t-2">AI support chat for a shipping marketplace.</p>
+   <p class="byline t-3"><span>Built by <strong>Aryan Agarwal</strong></span>
+    <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">aryanagarwalsportfolio.vercel.app</a></p>
   </div>
-  <div class="mock t-3" aria-label="Example Ship-Assist exchange">
-   <div class="mock-top"><span class="dot" aria-hidden="true"></span><b>Ship-Assist</b><span class="r">route human · rules</span></div>
-   <div class="mock-body">
-    <div class="msg u">My order is 4 days late. Can I get something for the wait?</div>
-    <div class="msg b">Sorry for the wait. Per your order details it was promised for 24 Nov, so it is 4 days late. Compensation is decided by a person on our team, who will check why it is late. I've passed your chat to them [6.1].</div>
-    <div class="meta"><span class="k">Human agent</span><span class="k">3.3 delays</span><span class="k">6.1 no bot money</span></div>
-   </div>
+  <div class="chat t-3" aria-label="Example exchange">
+   <div class="msg u">Please cancel my order. It hasn't shipped yet.</div>
+   <div class="msg b">Done. Your order is cancelled.</div>
+   <span class="tag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Order system · 0 tokens</span>
   </div>
  </div>
 </section>
 
-<!-- 2 -->
+<!-- 2 problem -->
 <section class="slide" aria-roledescription="slide" aria-label="The problem">
  <div class="in">
-  <div class="head">
-   <h2 class="h2">85,907 support contacts. Most are about a parcel going back.</h2>
-   <p class="lede">The Shopzilla customer-care dataset shows where the volume is, and where customers leave unhappy.</p>
-  </div>
-  <div class="grid2">
-   <div>
-    <div class="chart-title">Contacts by category <span>thousands</span></div>
-    <div class="bars" role="list">
-     <div class="bar-row" role="listitem" title="Returns: about 44,000 contacts"><span>Returns</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">44.0k</span></div>
-     <div class="bar-row" role="listitem" title="Order Related: about 23,000 contacts"><span>Order Related</span><div class="track"><div class="fill" style="width:52.3%"></div></div><span class="v">23.0k</span></div>
-     <div class="bar-row" role="listitem" title="Refund: about 4,500 contacts"><span>Refund</span><div class="track"><div class="fill" style="width:10.2%"></div></div><span class="v">4.5k</span></div>
-     <div class="bar-row dim" role="listitem" title="All remaining categories: about 14,400 contacts"><span>All other</span><div class="track"><div class="fill" style="width:32.7%"></div></div><span class="v">≈14.4k</span></div>
-    </div>
-    <div class="chart-title" style="margin-top:30px">Contacts by channel <span>thousands</span></div>
-    <div class="bars" role="list">
-     <div class="bar-row" role="listitem" title="Inbound: about 68,000 contacts"><span>Inbound</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="v">68.0k</span></div>
-     <div class="bar-row" role="listitem" title="Outcall: about 14,700 contacts"><span>Outcall</span><div class="track"><div class="fill" style="width:21.6%"></div></div><span class="v">14.7k</span></div>
-     <div class="bar-row" role="listitem" title="Email: about 3,000 contacts"><span>Email</span><div class="track"><div class="fill" style="width:4.4%"></div></div><span class="v">3.0k</span></div>
-    </div>
-   </div>
-   <div>
-    <div class="facts">
-     <div class="fact"><span class="n">22.4k</span><p><b>Reverse Pickup Enquiry</b> is the single largest sub-category: customers asking when a courier will collect a return.</p></div>
-     <div class="fact"><span class="n">3.99</span><p><b>Cancellation</b> has the lowest CSAT of any major category. Getting it wrong is costly.</p></div>
-     <div class="fact"><span class="n">3.43</span><p><b>Others</b> scores lowest overall: the long tail no script covers.</p></div>
-    </div>
-    <p class="takeaway">So the bot must answer returns and pickups <b>instantly and to the letter of policy</b>, and treat cancellations and odd cases <b>with more care</b>.</p>
-   </div>
+  <div class="head"><h2 class="h2">Most support chats ask the same few things.</h2></div>
+  <div class="stats">
+   <div class="stat"><span class="n">85,907</span><p>support tickets studied</p></div>
+   <div class="stat"><span class="n">51%</span><p>are about returns</p></div>
+   <div class="stat"><span class="n">22.4k</span><p>just ask “when is my pickup?”</p></div>
   </div>
  </div>
 </section>
 
-<!-- 3 -->
-<section class="slide" aria-roledescription="slide" aria-label="Architecture">
+<!-- 3 flow -->
+<section class="slide" aria-roledescription="slide" aria-label="How a message flows">
  <div class="in">
-  <div class="head" style="margin-bottom:18px">
-   <h2 class="h2" style="max-width:none;font-size:clamp(24px,2.6vw,36px)">One request, three phases: screen, assemble context, decide.</h2>
-  </div>
-  <div class="arch-wrap" tabindex="0" aria-label="Architecture diagram, scrolls sideways on small screens">
-<svg class="arch" viewBox="0 0 1250 730" role="img" aria-label="Ship-Assist architecture: a customer message passes the chat UI and FastAPI gateway, is PII-redacted and screened for prompt injection, classified by intent (intent helper LLM below 0.8), enriched with the order record, deterministic guardrails, policy RAG clauses and case priors, then summarised memory; the router sends simple queries to the fast LLM and complex ones to the frontier LLM; a 0.8 confidence gate either ships the reply through the output validator, retries on the frontier LLM, or opens a human agent ticket.">
-<rect class="d-bg" x="0" y="0" width="1250" height="730"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-m" d="M0 0 L10 5 L0 10 z"/></marker><marker id="a-llm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-m-llm" d="M0 0 L10 5 L0 10 z"/></marker><marker id="a-hum" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-m-hum" d="M0 0 L10 5 L0 10 z"/></marker><marker id="a-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="d-m-data" d="M0 0 L10 5 L0 10 z"/></marker></defs>
-<rect class="d-actor" x="20" y="40" width="180" height="64" rx="32"/>
-<text class="d-t" x="110.0" y="69.5" text-anchor="middle" font-size="15.5">Customer</text>
-<text class="d-s" x="110.0" y="85.5" text-anchor="middle">web chat</text>
-<rect class="d-node" x="260" y="40" width="180" height="64" rx="8"/>
-<text class="d-t" x="350.0" y="69.5" text-anchor="middle" font-size="15.5">Chat UI</text>
-<text class="d-s" x="350.0" y="85.5" text-anchor="middle">vanilla JS · trace panel</text>
-<rect class="d-node" x="500" y="40" width="250" height="64" rx="8"/>
-<text class="d-t" x="625.0" y="69.5" text-anchor="middle" font-size="15.5">FastAPI gateway</text>
-<text class="d-s" x="625.0" y="85.5" text-anchor="middle">POST /api/chat · session id</text>
-<rect class="d-guard" x="810" y="40" width="180" height="64" rx="8"/>
-<text class="d-t" x="900.0" y="69.5" text-anchor="middle" font-size="15.5">PII redaction</text>
-<text class="d-s" x="900.0" y="85.5" text-anchor="middle">+ prompt-injection filter</text>
-<rect class="d-node" x="1050" y="40" width="180" height="64" rx="8"/>
-<text class="d-t" x="1140.0" y="69.5" text-anchor="middle" font-size="15.5">Intent classifier</text>
-<text class="d-s" x="1140.0" y="85.5" text-anchor="middle">TF-IDF ⊕ MiniLM kNN</text>
-<path class="d-e" d="M200 72.0 H258" marker-end="url(#a)"/>
-<path class="d-e" d="M440 72.0 H498" marker-end="url(#a)"/>
-<text class="d-el" x="470.0" y="64.0" text-anchor="middle">JSON</text>
-<path class="d-e" d="M750 72.0 H808" marker-end="url(#a)"/>
-<path class="d-e" d="M990 72.0 H1048" marker-end="url(#a)"/>
-<text class="d-el" x="1020.0" y="64.0" text-anchor="middle">masked</text>
-<rect class="d-llm" x="810" y="138" width="180" height="52" rx="8"/>
-<text class="d-t" x="900.0" y="161.0" text-anchor="middle" font-size="14">Intent helper LLM</text>
-<text class="d-s" x="900.0" y="177.0" text-anchor="middle">Groq Qwen3.8 27B</text>
-<path class="d-e d-e-llm" d="M1080 104 V164 H992" marker-end="url(#a-llm)"/>
-<text class="d-el d-el-llm" x="1084" y="180" text-anchor="start">conf &lt; 0.8</text>
-<path class="d-e" d="M1170 104 V238" marker-end="url(#a)"/>
-<text class="d-el" x="1164" y="220" text-anchor="end">intent + signals</text>
-<rect class="d-node" x="1050" y="240" width="180" height="64" rx="8"/>
-<text class="d-t" x="1140.0" y="269.5" text-anchor="middle" font-size="15.5">Order lookup tool</text>
-<text class="d-s" x="1140.0" y="285.5" text-anchor="middle">status · price · ETA</text>
-<rect class="d-guard" x="810" y="240" width="180" height="64" rx="8"/>
-<text class="d-t" x="900.0" y="269.5" text-anchor="middle" font-size="15.5">Guardrail engine</text>
-<text class="d-s" x="900.0" y="285.5" text-anchor="middle">money → people · help L0–L3</text>
-<rect class="d-group" x="500" y="216" width="250" height="106" rx="10"/>
-<text class="d-el d-el-group" x="512" y="233" text-anchor="start">context assembly</text>
-<rect class="d-node" x="508" y="242" width="113" height="70" rx="8"/>
-<text class="d-t" x="564.5" y="266.5" text-anchor="middle" font-size="14">Policy RAG</text>
-<text class="d-s" x="564.5" y="282.5" text-anchor="middle">BM25 + MiniLM</text>
-<text class="d-s" x="564.5" y="297.0" text-anchor="middle">RRF fused</text>
-<rect class="d-node" x="629" y="242" width="113" height="70" rx="8"/>
-<text class="d-t" x="685.5" y="266.5" text-anchor="middle" font-size="14">Case priors</text>
-<text class="d-s" x="685.5" y="282.5" text-anchor="middle">CSAT risk</text>
-<text class="d-s" x="685.5" y="297.0" text-anchor="middle">per intent</text>
-<rect class="d-node" x="260" y="240" width="180" height="64" rx="8"/>
-<text class="d-t" x="350.0" y="262.0" text-anchor="middle" font-size="15.5">Memory</text>
-<text class="d-s" x="350.0" y="278.0" text-anchor="middle">Summary LLM, rolling</text>
-<text class="d-s" x="350.0" y="292.5" text-anchor="middle">+ last 2 turns verbatim</text>
-<path class="d-e" d="M1050 272.0 H992" marker-end="url(#a)"/>
-<text class="d-el" x="1020.0" y="264.0" text-anchor="middle">order facts</text>
-<path class="d-e" d="M810 272.0 H752" marker-end="url(#a)"/>
-<text class="d-el" x="780.0" y="264.0" text-anchor="middle">allowed</text>
-<path class="d-e" d="M500 272.0 H442" marker-end="url(#a)"/>
-<text class="d-el" x="470.0" y="264.0" text-anchor="middle">clauses</text>
-<path class="d-store" d="M1070 377 A70.0 7 0 0 1 1210 377 V421 A70.0 7 0 0 1 1070 421 Z"/>
-<path class="d-store-rim" d="M1070 377 A70.0 7 0 0 0 1210 377"/>
-<text class="d-t d-mono" x="1140.0" y="403.0" text-anchor="middle" font-size="13">orders.json</text>
-<text class="d-s" x="1140.0" y="418.0" text-anchor="middle">mock order DB</text>
-<path class="d-store" d="M502 377 A61.0 7 0 0 1 624 377 V421 A61.0 7 0 0 1 502 421 Z"/>
-<path class="d-store-rim" d="M502 377 A61.0 7 0 0 0 624 377"/>
-<text class="d-t d-mono" x="563.0" y="403.0" text-anchor="middle" font-size="13">guidelines.md</text>
-<text class="d-s" x="563.0" y="418.0" text-anchor="middle">→ hybrid index</text>
-<path class="d-store" d="M628 377 A61.0 7 0 0 1 750 377 V421 A61.0 7 0 0 1 628 421 Z"/>
-<path class="d-store-rim" d="M628 377 A61.0 7 0 0 0 750 377"/>
-<text class="d-t d-mono" x="689.0" y="403.0" text-anchor="middle" font-size="13">case_stats.json</text>
-<text class="d-s" x="689.0" y="418.0" text-anchor="middle">85,907-row dataset</text>
-<path class="d-store" d="M280 377 A70.0 7 0 0 1 420 377 V421 A70.0 7 0 0 1 280 421 Z"/>
-<path class="d-store-rim" d="M280 377 A70.0 7 0 0 0 420 377"/>
-<text class="d-t d-mono" x="350.0" y="403.0" text-anchor="middle" font-size="13">session store</text>
-<text class="d-s" x="350.0" y="418.0" text-anchor="middle">summary · turns</text>
-<path class="d-e d-e-data" d="M1140 370 V306" marker-end="url(#a-data)"/>
-<path class="d-e d-e-data" d="M564 370 V314" marker-end="url(#a-data)"/>
-<path class="d-e d-e-data" d="M686 370 V314" marker-end="url(#a-data)"/>
-<path class="d-e d-e-data" d="M350 370 V306" marker-end="url(#a-data)"/>
-<text class="d-el" x="1148" y="350" text-anchor="start">reads</text>
-<path class="d-e" d="M260 272.0 H110 V493" marker-end="url(#a)"/>
-<text class="d-el" x="118" y="340" text-anchor="start">prompt pack</text>
-<rect class="d-node" x="20" y="495" width="180" height="64" rx="8"/>
-<text class="d-t" x="110.0" y="524.5" text-anchor="middle" font-size="15.5">Router</text>
-<text class="d-s" x="110.0" y="540.5" text-anchor="middle">complexity signals</text>
-<rect class="d-llm" x="260" y="458" width="180" height="60" rx="8"/>
-<text class="d-t" x="350.0" y="485.5" text-anchor="middle" font-size="15.5">Fast LLM</text>
-<text class="d-s" x="350.0" y="501.5" text-anchor="middle">GPT-OSS 20B</text>
-<rect class="d-llm" x="260" y="540" width="180" height="60" rx="8"/>
-<text class="d-t" x="350.0" y="567.5" text-anchor="middle" font-size="15.5">Frontier LLM</text>
-<text class="d-s" x="350.0" y="583.5" text-anchor="middle">GPT-OSS 120B on Groq</text>
-<rect class="d-gate" x="500" y="495" width="250" height="64" rx="8"/>
-<text class="d-t" x="625.0" y="524.5" text-anchor="middle" font-size="15.5">Confidence gate</text>
-<text class="d-s" x="625.0" y="540.5" text-anchor="middle">ships at ≥ 0.80</text>
-<rect class="d-guard" x="810" y="495" width="180" height="64" rx="8"/>
-<text class="d-t" x="900.0" y="524.5" text-anchor="middle" font-size="15.5">Output validator</text>
-<text class="d-s" x="900.0" y="540.5" text-anchor="middle">no unapproved ₹ promises</text>
-<rect class="d-actor" x="1050" y="495" width="180" height="64" rx="32"/>
-<text class="d-t" x="1140.0" y="524.5" text-anchor="middle" font-size="15.5">Reply</text>
-<text class="d-s" x="1140.0" y="540.5" text-anchor="middle">text · citations · trace</text>
-<path class="d-e d-e-llm" d="M200 515.0 H230 V488.0 H258" marker-end="url(#a-llm)"/>
-<text class="d-el d-el-llm" x="234" y="480.0" text-anchor="start">simple</text>
-<path class="d-e d-e-llm" d="M200 539.0 H230 V570.0 H258" marker-end="url(#a-llm)"/>
-<text class="d-el d-el-llm" x="270" y="608.0" text-anchor="end">complex · L2</text>
-<path class="d-e" d="M440 488.0 H470 V515.0 H498" marker-end="url(#a)"/>
-<path class="d-e" d="M440 570.0 H470 V539.0 H498" marker-end="url(#a)"/>
-<text class="d-el" x="472.0" y="480.0" text-anchor="middle">draft</text>
-<path class="d-e" d="M750 527.0 H808" marker-end="url(#a)"/>
-<text class="d-el" x="780.0" y="519.0" text-anchor="middle">≥ 0.8</text>
-<path class="d-e" d="M990 527.0 H1048" marker-end="url(#a)"/>
-<text class="d-el" x="1020.0" y="519.0" text-anchor="middle">clean</text>
-<path class="d-e d-e-llm" d="M540 559 V622 H380 V602" marker-end="url(#a-llm)"/>
-<text class="d-el d-el-llm" x="532" y="640" text-anchor="end">&lt; 0.8 → frontier LLM retries</text>
-<rect class="d-human" x="580" y="650" width="170" height="60" rx="8"/>
-<text class="d-t" x="665.0" y="677.0" text-anchor="middle" font-size="14">Human agent ticket</text>
-<text class="d-s" x="665.0" y="693.0" text-anchor="middle">refund · senior agent</text>
-<path class="d-e d-e-hum" d="M665 559 V648" marker-end="url(#a-hum)"/>
-<text class="d-el d-el-hum" x="672" y="616" text-anchor="start">&lt; 0.8 after frontier LLM</text>
-<path class="d-e d-e-hum d-e-dash" d="M830 304 V338 H780 V680 H752" marker-end="url(#a-hum)"/>
-<text class="d-el d-el-hum" x="788" y="700" text-anchor="start">L3 rules: refund, fraud,</text>
-<text class="d-el d-el-hum" x="788" y="715" text-anchor="start">legal, asks for a human</text>
-<g class="d-legend">
-<path class="d-e" d="M1000 628 H1034" marker-end="url(#a)"/>
-<text class="d-el d-el-legend" x="1044" y="632" text-anchor="start">request path</text>
-<path class="d-e d-e-llm" d="M1000 650 H1034" marker-end="url(#a-llm)"/>
-<text class="d-el d-el-legend" x="1044" y="654" text-anchor="start">model call</text>
-<path class="d-e d-e-hum" d="M1000 672 H1034" marker-end="url(#a-hum)"/>
-<text class="d-el d-el-legend" x="1044" y="676" text-anchor="start">human handoff</text>
-<path class="d-e d-e-data" d="M1000 694 H1034" marker-end="url(#a-data)"/>
-<text class="d-el d-el-legend" x="1044" y="698" text-anchor="start">reads a data store</text>
-</g>
-</svg>
-  </div>
-  <p class="scroll-hint">Scroll the diagram sideways to see the full pipeline.</p>
-  <div class="arch-key">
-   <span><b>Thick outline</b> deterministic code, no model</span>
-   <span><b>Lilac</b> a model call</span>
-   <span><b>Orange</b> a human takes over</span>
-   <span><b>Cylinders</b> data on disk</span>
-  </div>
- </div>
-</section>
-
-<!-- 4 -->
-<section class="slide" aria-roledescription="slide" aria-label="Request lifecycle">
- <div class="in">
-  <div class="head">
-   <h2 class="h2">The life of one message</h2>
-   <p class="lede">Every step writes a line to the trace, so the chat UI can show why an answer was given and how long each step took.</p>
-  </div>
-  <ol class="steps">
-   <li><h3>Redact and screen</h3><p>Phone numbers, emails, card and UPI ids are masked; injection attempts are stripped before any model sees the text.</p></li>
-   <li><h3>Classify intent</h3><p>TF-IDF + logistic regression blended with MiniLM nearest neighbours picks a sub-category; if sibling labels share ≥ 0.8 it backs off to the policy group, otherwise the intent helper LLM relabels it.</p></li>
-   <li><h3>Look up the order</h3><p>An order id in the message pulls status, price, category, payment mode and ETA from <code>orders.json</code>.</p></li>
-   <li><h3>Apply guardrails</h3><p>Code works out the delay band, the compensation the bot may offer and the help level, L0 to L3.</p></li>
-   <li><h3>Retrieve policy and priors</h3><p>Hybrid search returns cited clauses; case stats add the historical CSAT risk for this intent.</p></li>
-   <li><h3>Load memory</h3><p>A rolling summary of older turns plus the last two messages verbatim keep the prompt short.</p></li>
-   <li><h3>Route</h3><p>Simple, low-risk turns go to the fast LLM; complex or high-value ones go straight to the frontier LLM.</p></li>
-   <li><h3>Generate and score</h3><p>The model answers from context only; confidence blends self-rating, groundedness, retrieval and intent.</p></li>
-   <li class="hum"><h3>Validate, reply or hand off</h3><p>Unauthorised ₹ promises are blocked. Below 0.8 after the frontier LLM, a human ticket is opened instead.</p></li>
+  <div class="head"><h2 class="h2">Every message takes the same four steps.</h2></div>
+  <ol class="flow">
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+    <h3>Screen</h3><p>Mask personal data, block injection</p></li>
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span>
+    <h3>Understand</h3><p>Work out the topic</p></li>
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/></svg></span>
+    <h3>Apply rules</h3><p>Policy checked in code</p></li>
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9.5L5 20v-4H4z"/></svg></span>
+    <h3>Act or answer</h3><p>Do it, or reply in words</p></li>
   </ol>
  </div>
 </section>
 
-<!-- 5 -->
-<section class="slide" aria-roledescription="slide" aria-label="Policy RAG">
+<!-- 4 ladder -->
+<section class="slide" aria-roledescription="slide" aria-label="Who answers">
  <div class="in">
-  <div class="head">
-   <h2 class="h2">Policy RAG: the model may only say what the guidelines say</h2>
+  <div class="head"><h2 class="h2">The cheapest helper answers first.</h2></div>
+  <div class="ladder" role="list">
+   <div class="rung" role="listitem"><div><b>Order system</b><span class="w">Cancel, pickup, refund status</span></div>
+    <div class="track"><div class="fill zero"></div></div><span class="v good">0 tokens</span></div>
+   <div class="rung" role="listitem"><div><b>Fast LLM</b><span class="w">Most questions</span></div>
+    <div class="track"><div class="fill" style="width:11.5%"></div></div><span class="v">~1.8k tokens</span></div>
+   <div class="rung" role="listitem"><div><b>Frontier LLM</b><span class="w">Angry, high value, unclear</span></div>
+    <div class="track"><div class="fill" style="width:18%"></div></div><span class="v">~2.8k tokens</span></div>
+   <div class="rung" role="listitem"><div><b>A person</b><span class="w">Money, fraud, legal</span></div>
+    <div class="track"><div class="fill hum"></div></div><span class="v">0 tokens</span></div>
+   <div class="rung naive" role="listitem"><div><b>Naive design</b><span class="w">Big model, whole manual</span></div>
+    <div class="track"><div class="fill" style="width:100%"></div></div><span class="v">~15.6k tokens</span></div>
   </div>
-  <div class="grid2">
-   <ol class="flow">
-    <li><div><span class="t"><b>Chunk by clause id.</b></span><p>Every <code>###</code> heading in <code>guidelines.md</code> is one self-contained chunk, keyed by its id.</p></div></li>
-    <li><div><span class="t"><b>Search two ways.</b></span><p>BM25 catches exact terms (“reverse pickup”, “COD”); MiniLM embeddings catch paraphrase.</p></div></li>
-    <li><div><span class="t"><b>Fuse with Reciprocal Rank Fusion.</b></span><p>Ranks, not raw scores, are combined, so neither retriever dominates.</p></div></li>
-    <li><div><span class="t"><b>Boost by intent.</b></span><p>Clauses from the section that matches the classified intent move up.</p></div></li>
-    <li class="g"><div><span class="t"><b>Pin guardrail clauses.</b></span><p>The compensation, refund or escalation clauses that govern this intent ride along, retrieved or not.</p></div></li>
-   </ol>
-   <div>
-    <div class="chunk" aria-label="Example chunk"><span class="c"># guidelines.md, one chunk</span>
-<span class="h">### [CMP-6.3] Delay compensation schedule</span>
-Plain prose and bullets, 60 to 200 words,
-readable on its own without the section
-around it.</div>
-    <div class="formula"><span class="lbl">Fused score of a clause d over retrievers r</span>RRF(d) = Σ<sub>r</sub> 1 / (k + rank<sub>r</sub>(d))</div>
-    <div class="contract">
-     <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Answer strictly from the retrieved clauses</span></div>
-     <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Cite the clause ids used, e.g. <span class="k">[6.3]</span></span></div>
-     <div class="x"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>No clause, no claim: say so, or hand off</span></div>
-    </div>
-   </div>
-  </div>
+  <p class="note"><b>~88% fewer tokens</b> on a routine question. Only ~7 of 78 policy clauses are sent.</p>
  </div>
 </section>
 
-<!-- 6 -->
-<section class="slide" aria-roledescription="slide" aria-label="Intent classifier and router">
+<!-- 5 safe -->
+<section class="slide" aria-roledescription="slide" aria-label="Safe by design">
  <div class="in">
-  <div class="head">
-   <h2 class="h2">A cheap classifier decides how much intelligence a message needs</h2>
-  </div>
-  <div class="grid2">
-   <div>
-    <div class="spec">
-     <div class="line"><span>Model</span><span>TF-IDF + logistic regression blended 50/50 with a MiniLM kNN vote, trained on utterances synthesised from the dataset’s sub-category taxonomy (unseen paraphrases: 0.80 → 0.90 accuracy with the blend)</span></div>
-     <div class="line"><span>Labels</span><span>About 60 real sub-categories, from Reverse Pickup Enquiry to Wallet related</span></div>
-     <div class="line"><span>Fallback</span><span>Below <span class="k">0.8</span> confidence, <span class="k k-llm">Intent helper LLM</span> labels the message zero-shot from the same label set</span></div>
-    </div>
-    <div class="outcomes">
-     <div><span class="k k-llm">Fast LLM</span><span>no signals: simple, L0 or L1</span></div>
-     <div><span class="k k-llm">Frontier LLM</span><span>any complexity signal: L2</span></div>
-     <div><span class="k k-hum">Human</span><span>refund execution, legal, fraud, safety, or a request for a person: L3</span></div>
-    </div>
-   </div>
-   <div class="tbl-scroll">
-    <table>
-     <thead><tr><th>Complexity signal</th><th>Detected by</th></tr></thead>
-     <tbody>
-      <tr><th>Multi-intent</th><td>two or more confident labels, or joined asks</td></tr>
-      <tr><th>Anger</th><td>caps, repeated punctuation, hostile wording</td></tr>
-      <tr><th>Legal or fraud words</th><td>“consumer court”, “scam”, “unauthorised”</td></tr>
-      <tr><th>High value</th><td>item price above ₹25,000</td></tr>
-      <tr><th>Asks for a human</th><td>“agent”, “real person”, “call me”</td></tr>
-      <tr><th>Low-CSAT risk</th><td>intent with poor historical CSAT in <code>case_stats.json</code></td></tr>
-     </tbody>
-    </table>
-   </div>
-  </div>
- </div>
-</section>
-
-<!-- 7 -->
-<section class="slide" aria-roledescription="slide" aria-label="The three LLMs">
- <div class="in">
-  <div class="head">
-   <h2 class="h2">Three models, each for one job</h2>
-   <p class="lede">Fast and cheap by default, frontier reasoning only when the turn earns it, and a small model that keeps the context window tidy.</p>
-  </div>
-  <div class="tbl-scroll">
-  <table class="models">
-   <thead><tr><th></th><th><span class="tag">Fast LLM</span></th><th><span class="tag">Frontier LLM</span></th><th><span class="tag">Summary LLM</span></th></tr></thead>
-   <tbody>
-    <tr><td>Model</td><td><span class="mname">Groq GPT-OSS 20B</span></td><td><span class="mname">Groq GPT-OSS 120B</span></td><td><span class="mname">Groq Qwen3.8 27B</span></td></tr>
-    <tr><td>Job</td><td>First answer to initial and simple queries</td><td>Complex, multi-issue, angry or high-value turns, and second attempts</td><td>Summarise memory; zero-shot intent fallback</td></tr>
-    <tr><td>Gets</td><td>Policy clauses, order facts, guardrail limits, memory</td><td>The same, plus the fast LLM’s draft and the gate’s critique</td><td>Older turns and the running summary</td></tr>
-    <tr><td>Returns</td><td>Reply, cited ids, self-confidence</td><td>Reply, cited ids, self-confidence</td><td>Structured summary: issue, order, promises, mood</td></tr>
-    <tr><td>Why</td><td>Low latency on Groq hardware</td><td>Largest reasoning model on Groq; swap via FRONTIER_MODEL</td><td>Cheap enough to run every few turns</td></tr>
-   </tbody>
-  </table>
-  </div>
-  <p class="small" style="margin-top:16px">Memory is incremental: once a session grows, the summary LLM folds older turns into the summary and the last two messages stay verbatim.</p>
- </div>
-</section>
-
-<!-- 8 -->
-<section class="slide" aria-roledescription="slide" aria-label="Confidence cascade">
- <div class="in">
-  <div class="head">
-   <h2 class="h2">The confidence cascade: no answer ships below 0.8</h2>
-  </div>
-  <div class="weights" role="img" aria-label="Final confidence weights: self 35%, groundedness 35%, retrieval 20%, intent 10%">
-   <div style="flex:35;--a:62%">0.35</div><div style="flex:35;--a:46%">0.35</div><div style="flex:20;--a:30%">0.20</div><div style="flex:10;--a:16%">0.1</div>
-  </div>
-  <div class="wlabels">
-   <div><b>Self-rating</b>the model’s own score</div>
-   <div><b>Groundedness</b>claims backed by cited clauses</div>
-   <div><b>Retrieval</b>top calibrated relevance</div>
-   <div><b>Intent</b>classifier</div>
-  </div>
-  <div class="cascade">
-   <div class="stage llm"><h3>Fast LLM answers</h3><p>Groq GPT-OSS 20B drafts a cited reply.</p></div>
-   <div class="gate"><svg viewBox="0 0 44 16" aria-hidden="true"><path d="M2 8h38M34 3l6 5-6 5"/></svg><b>&lt; 0.8</b>retry</div>
-   <div class="stage llm"><h3>Frontier LLM rewrites</h3><p>Gets the draft plus a critique of what failed, then answers again.</p></div>
-   <div class="gate"><svg viewBox="0 0 44 16" aria-hidden="true"><path d="M2 8h38M34 3l6 5-6 5"/></svg><b>&lt; 0.8</b>hand off</div>
-   <div class="stage hum"><h3>Human ticket</h3><p>A ticket id, next steps and the response-time promise; the customer is told who picks it up.</p></div>
-  </div>
-  <p class="ship">At any stage, a score of <span class="k">≥ 0.8</span> goes to the output validator and on to the customer. Complex turns start at the frontier LLM.</p>
- </div>
-</section>
-
-<!-- 9 -->
-<section class="slide" aria-roledescription="slide" aria-label="Guardrails">
- <div class="in">
-  <div class="head">
-   <h2 class="h2">The bot never decides money</h2>
-  </div>
-  <div class="grid2">
-   <div>
-    <p class="sub-h">Compensation the bot may grant</p>
-    <p class="cap">none</p>
-    <p class="small">Any request goes to a person, who checks why the order was late and by how much (6.1–6.2). A fixed allowance would ignore the cause and is easy to game.</p>
-    <p class="sub-h">Delivery delay bands</p>
-    <div class="bands">
-     <div><b>1–6 days</b><span>apology and current status</span></div>
-     <div><b>asks for money</b><span>a person decides</span></div>
-     <div><b>7+ days</b><span>cancel and full refund, or escalate</span></div>
-    </div>
-    <p class="sub-h">Refunds always go to people</p>
-    <ul class="plain">
-     <li>The bot never issues a cash refund; it explains timelines and opens a ticket for a refund agent.</li>
-     <li>Senior agent for item value above ₹10,000, COD refunds or any fraud flag.</li>
-    </ul>
-   </div>
-   <div>
-    <p class="sub-h">Safety layers around every model</p>
-    <ul class="plain">
-     <li><b>PII redaction</b> before any LLM call.</li>
-     <li><b>Prompt-injection filter</b> on every customer message.</li>
-     <li><b>Output validator</b> blocks any ₹ promise and any action the bot claims it took.</li>
-    </ul>
-    <p class="sub-h">Help levels</p>
-    <div class="levels">
-     <div><b>L0</b><span>Information, tracking, policy</span><span class="who">bot</span></div>
-     <div><b>L1</b><span>Actions inside guardrails</span><span class="who">bot</span></div>
-     <div><b>L2</b><span>Complex, angry, multi-issue, over ₹25,000</span><span class="who">Frontier LLM</span></div>
-     <div><b>L3</b><span>Refund execution, legal, fraud, safety, human asked</span><span class="who">human</span></div>
-    </div>
-   </div>
-  </div>
- </div>
-</section>
-
-<!-- 10 -->
-<section class="slide" aria-roledescription="slide" aria-label="Novel techniques">
- <div class="in">
-  <div class="head" style="margin-bottom:12px">
-   <h2 class="h2">What is new here</h2>
-  </div>
-  <ul class="novel">
-   <li class="lead"><h3>A confidence cascade with a groundedness gate</h3><p>Confidence is not the model’s word alone: a third of it measures whether each claim is backed by a cited clause, so a fluent but unsupported answer cannot ship.</p></li>
-   <li><h3>No money decisions by any model</h3><p>Code routes every refund and compensation request to a person, who can weigh why something went wrong. The model cannot approve a rupee.</p></li>
-   <li><h3>CSAT-mined risk priors</h3><p>Historical satisfaction per intent from the dataset steers routing toward care where customers were unhappy.</p></li>
-   <li><h3>A semantic answer cache</h3><p>Near-duplicate policy questions reuse a vetted answer instead of calling a model again.</p></li>
-   <li><h3>Incremental structured memory</h3><p>A rolling summary plus the last two turns keeps long chats cheap without losing the facts.</p></li>
-   <li><h3>PII-first redaction</h3><p>Personal data is masked before the first model call, not cleaned up after.</p></li>
-   <li><h3>Hybrid intent with hierarchical backoff</h3><p>A lexical model and a MiniLM nearest-neighbour vote are blended; when sibling sub-labels split the vote, confidence backs off to their shared policy group before any LLM is asked.</p></li>
-   <li><h3>An explainable “why this answer” view</h3><p>Route, confidence parts, cited clauses and timed steps are shown next to every reply.</p></li>
+  <div class="head"><h2 class="h2">Safe by design.</h2></div>
+  <ul class="points">
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.2"/><path d="M4 4l16 16"/></svg></span>
+    <div><h3>The bot never grants money.</h3><p>Compensation goes to a person.</p></div></li>
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-5"/></svg></span>
+    <div><h3>No answer ships below 0.8 confidence.</h3><p>Otherwise: the verified order facts, and a person if you reply.</p></div></li>
+   <li><span class="dot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+    <div><h3>Personal data is masked first.</h3><p>Before any model sees the message.</p></div></li>
   </ul>
  </div>
 </section>
 
-<!-- 11 -->
-<section class="slide close" aria-roledescription="slide" aria-label="Stack and how to run">
+<!-- 6 try -->
+<section class="slide" aria-roledescription="slide" aria-label="Try it">
  <div class="in">
-  <div class="head">
-   <h2 class="h2">Run it locally</h2>
+  <div class="head"><h2 class="h2">Try it.</h2></div>
+  <div class="cta">
+   <a class="pri" href="/" target="_top"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9.5L5 20v-4H4z"/></svg>Open the chat</a>
+   <a class="sec" href="/architecture.html" target="_top"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="8.5" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 10v2.5h11V10M12 12.5V15"/></svg>See the architecture</a>
   </div>
-  <div class="grid2">
-   <div>
-    <p class="sub-h">Stack</p>
-    <div class="stack">
-     <span class="k">FastAPI</span><span class="k">Groq (one key, 3 models)</span><span class="k">sentence-transformers</span><span class="k">scikit-learn</span><span class="k">vanilla JS</span>
-    </div>
-    <p class="sub-h">Data</p>
-    <p class="small" style="font-size:14.5px;color:var(--ink-2)">85,907-row customer-care dataset, mined into <code>case_stats.json</code> and a mock <code>orders.json</code>; policy lives in <code>guidelines.md</code>.</p>
-   </div>
-   <div>
-    <p class="sub-h">From the project root</p>
-<div class="term"><span class="p">$ </span>pip install -r requirements.txt
-<span class="p">$ </span>uvicorn backend.app:app --port 8000
-<span class="c"># chat  http://localhost:8000/</span>
-<span class="c"># deck  http://localhost:8000/deck</span>
-<span class="c"># no API keys: runs in offline mode</span></div>
-   </div>
-  </div>
+  <p class="stack">FastAPI · Groq · RAG</p>
   <div class="portfolio">
    <span class="who">Built by Aryan Agarwal</span>
    <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">https://aryanagarwalsportfolio.vercel.app/</a>
@@ -779,11 +316,11 @@ around it.</div>
 </main>
 
 <nav class="chrome" aria-label="Slide controls">
- <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 12l8-4 8 4v8l-8 4-8-4z M8 12l8 4 8-4M16 16v8" fill="none" stroke="var(--bg)" stroke-width="2.2" stroke-linejoin="round"/></svg><b>Ship-Assist</b><span>· architecture</span></div>
+ <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 12l8-4 8 4v8l-8 4-8-4z M8 12l8 4 8-4M16 16v8" fill="none" stroke="var(--bg)" stroke-width="2.2" stroke-linejoin="round"/></svg><b>Ship-Assist</b><span>· overview</span></div>
  <a class="btn" id="home" href="/" target="_top" aria-label="Back to home (the chat)" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 9.8V19h11V9.8"/><path d="M10 19v-5h4v5"/></svg></a>
  <button class="btn" id="theme" type="button" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M5.5 18.5l1.6-1.6M16.9 7.1l1.6-1.6"/></svg></button>
  <button class="btn" id="prev" type="button" aria-label="Previous slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
- <span class="count" id="count" aria-live="polite"><b>1</b> / 11</span>
+ <span class="count" id="count" aria-live="polite"><b>1</b> / 6</span>
  <button class="btn" id="next" type="button" aria-label="Next slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
 </nav>
 
@@ -824,20 +361,19 @@ around it.</div>
     var t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     var k = e.key;
-    // Space/Enter on a focused button or link activates it; arrows scroll a focused scroll region
+    // Space/Enter on a focused button or link activates it
     if ((k === ' ' || k === 'Enter') && t && t.closest && t.closest('button, a, summary')) return;
-    if ((k === 'ArrowLeft' || k === 'ArrowRight') && t && t.closest && t.closest('.arch-wrap, .tbl-scroll')) return;
     if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey)) { e.preventDefault(); go(cur+1); }
     else if (k === 'ArrowLeft' || k === 'PageUp' || (k === ' ' && e.shiftKey)) { e.preventDefault(); go(cur-1); }
     else if (k === 'Home') { e.preventDefault(); go(0); }
     else if (k === 'End') { e.preventDefault(); go(n-1); }
   });
 
-  // touch swipe (ignored inside the sideways-scrolling diagram)
+  // touch swipe
   var sx=0, sy=0, st=0, tracking=false;
   document.addEventListener('touchstart', function(e){
     if (e.touches.length !== 1) { tracking=false; return; }
-    tracking = !(e.target.closest && e.target.closest('.arch-wrap, .tbl-scroll, .term, .chunk, .formula'));
+    tracking = true;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
   }, {passive:true});
   document.addEventListener('touchend', function(e){
@@ -846,22 +382,21 @@ around it.</div>
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)*1.4 && Date.now()-st < 800) go(cur + (dx < 0 ? 1 : -1));
   }, {passive:true});
 
-  // theme: ?theme=dark|light, then saved choice, else system
+  // theme: ?theme=dark|light, then saved choice; light sage is the default
   var saved = null;
   try { saved = localStorage.getItem('shipassist-deck-theme'); } catch(e){}
   var q = /[?&]theme=(dark|light)/.exec(location.search);
   var initial = q ? q[1] : saved;
   if (initial) root.setAttribute('data-theme', initial);
   document.getElementById('theme').addEventListener('click', function(){
-    var isDark = root.getAttribute('data-theme') === 'dark';   // light sage is the default
-    var nt = isDark ? 'light' : 'dark';
+    var nt = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', nt);
     try { localStorage.setItem('shipassist-deck-theme', nt); } catch(e){}
   });
 
-  // let the embedding chat app drive the deck if it wants to
+  // let the embedding chat app (same origin only) drive the deck
   window.addEventListener('message', function(e){
-    if (e.origin !== location.origin) return;   // only the embedding chat app (same origin) may drive the deck
+    if (e.origin !== location.origin) return;
     var d = e.data || {};
     if (d.type === 'deck:goto' && typeof d.slide === 'number') go(d.slide - 1);
     if (d.type === 'deck:theme' && (d.theme === 'dark' || d.theme === 'light')) root.setAttribute('data-theme', d.theme);

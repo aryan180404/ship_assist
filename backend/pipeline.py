@@ -23,7 +23,7 @@ from .intent import apply_llm_label, classify, mark_unclear
 from .llm import USAGE, Draft, call_model, est_tokens, extract_json, groq_chat, record_usage
 from .memory import Session, context_messages, get_session, maybe_summarise
 from .memory import public as memory_public
-from .orders import find_order, order_block
+from .orders import apply_action, find_order, order_block
 from .rag import Hit, context_block, get_index
 from .semantic_intent import blend
 from .taxonomy import BY_LABEL, LABELS
@@ -114,11 +114,14 @@ def offline_draft(which: str, *, hits: list[Hit], decision: GuardrailDecision, o
         s += f", promised for {order['promised_date']}" if not order.get("delivered_date") else f", delivered on {order['delivered_date']}"
         lines.append(s + ".")
         if decision.days_late:
-            lines.append(f"It is {decision.days_late} day(s) past the promised date, and I'm sorry for the wait.")
+            n = decision.days_late
+            lines.append(f"It is {n} day{'s' if n != 1 else ''} past the promised date, and I'm sorry for the wait.")
     top = next((h for h in hits if not h.forced), hits[0] if hits else None)
     cited: list[str] = []
-    if top:
+    if top and not order:   # with an order, the verified order facts answer it; a clause excerpt only adds noise
         lines.append(f"{_first_sentences(top.chunk.body)} [{top.chunk.id}]")
+        cited.append(top.chunk.id)
+    elif top:
         cited.append(top.chunk.id)
     for st in decision.next_steps[:2]:
         lines.append(st.rstrip(".") + ".")
@@ -133,8 +136,73 @@ def offline_draft(which: str, *, hits: list[Hit], decision: GuardrailDecision, o
 # ------------------------------------------------------------------ human handoff
 def _sla(ticket: str) -> str:
     ist = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
-    when = "in about 2 minutes" if 9 <= ist.hour < 21 else "within 12 hours (we're back at 9am IST)"
-    return f"A support agent will reply here {when}. Ticket **{ticket}**."
+    when = "shortly" if 9 <= ist.hour < 21 else "as soon as they are back online"
+    return f"Your ticket ID is **{ticket}**. Our customer care team will contact you here {when}."
+
+
+HELP_LINE = "If you still need help, reply to this message and our customer care team will contact you."
+_YES_HELP = re.compile(r"^\s*(yes|yeah|yep|yup|y|ok|okay|please|sure|haan|ha|han|still|i still|need help|help|"
+                       r"contact me|call me|connect me)\b|still need help|need (more )?help|not (resolved|solved)", re.I)
+
+
+def soft_fallback(order: dict | None, decision: GuardrailDecision, first_turn: bool) -> str:
+    """Low confidence but nothing that requires a person: share what the system knows for certain
+    (verified order data), and offer customer care on reply instead of opening a ticket straight away."""
+    intro = "I'm Ship-Assist, an AI assistant. " if first_turn else ""
+    if order:
+        short = order["order_id"][:8]
+        status = order["status"].replace("_", " ")
+        bits = [f"Here is the latest on order {short}: it is {status}"]
+        if order.get("courier") and order["status"] not in {"placed", "cancelled"}:
+            bits.append(f" with {order['courier']}")
+        if order.get("city") and order["status"] in {"shipped", "out_for_delivery", "delayed"}:
+            bits.append(f", on its way to {order['city']}")
+        line = "".join(bits) + "."
+        if order.get("delivered_date"):
+            line += f" It was delivered on {order['delivered_date']}."
+        elif order.get("promised_date"):
+            line += f" The promised delivery date is {order['promised_date']}."
+        if decision.days_late:
+            n = decision.days_late
+            line += f" That is {n} day{'s' if n != 1 else ''} late, and I'm sorry for the wait."
+        if decision.action == "explain_refuse_or_return":
+            line += " It hasn't been delivered yet, so you can refuse the delivery, or return it within the window once it arrives."
+        if decision.action == "offer_cancel":
+            line += " Reply \"cancel\" and I'll cancel it now with a full refund."
+        return f"{intro}{line}\n{HELP_LINE}"
+    return f"{intro}I couldn't find a confident answer to that.\n{HELP_LINE}"
+
+
+def _friendly(fact: str) -> str:
+    """'Refund timeline for Card: 5-7 business days after pickup QC' -> a sentence a customer reads easily."""
+    m = re.match(r"Refund timeline for (\w+): (.*)", fact)
+    if not m:
+        return fact
+    mode, when = m.groups()
+    to = {"UPI": "UPI", "Wallet": "your Shopzilla wallet", "PayLater": "your PayLater limit", "Card": "your card",
+          "Netbanking": "your bank account", "COD": "your bank account"}.get(mode, mode)
+    when = when.replace("after pickup QC", "after the pickup quality check").replace("-", "–")
+    return f"Refunds to {to} take {when}"
+
+
+def action_reply(act: dict, order: dict, ref: str, first_turn: bool) -> tuple[str, list[str]]:
+    """Confirmation for something the order system just did. Written by code, so it can't over-promise."""
+    short = order["order_id"][:8]
+    intro = "I'm Ship-Assist, an AI assistant. " if first_turn else ""
+    money = _friendly(f"Refund timeline for {order.get('payment_mode')}: {act.get('timeline', '')}") + "."
+    if act["kind"] == "cancel_order":
+        why = " It was more than a week late, so the cancellation is free." if act.get("reason") == "late" else ""
+        refund = (money.replace(" after the pickup quality check", "").replace(" (credited back to your PayLater limit)", "")
+                  if act.get("refund") else "It was cash on delivery, so there is nothing to refund.")
+        return (f"{intro}Done. Order {short} is cancelled.{why} {refund}\nYour cancellation ID is **{ref}**.",
+                ["CAN-7.1", "REF-5.2"])
+    if act.get("replacement"):
+        return (f"{intro}Done. I've booked a replacement for order {short}. A courier will collect the item within "
+                f"2 business days; please keep it in its original box. Once it passes the doorstep check, your "
+                f"replacement is shipped.\nYour pickup ID is **{ref}**.", ["RET-4.4", "RET-4.3"])
+    return (f"{intro}Done. I've booked a return pickup for order {short}. A courier will collect it within 2 business "
+            f"days; please keep it in its original box. Once it passes the doorstep check, {money[0].lower() + money[1:]}"
+            f"\nYour pickup ID is **{ref}**.", ["RET-4.2", "REF-5.2"])
 
 
 def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, first_turn: bool) -> tuple[str, list[str]]:
@@ -150,8 +218,12 @@ def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, f
     elif "compensation" in reasons:
         why, c = ("Compensation is decided by a person, who checks why the order was late and by how much "
                   "[CMP-6.1]."), "CMP-6.1"
+    elif "overdue" in reasons:
+        why, c = "I'm sorry your refund hasn't arrived. I've asked our refund team to check it with the payment provider.", "REF-5.3"
+    elif "COD refund" in reasons:
+        why, c = "For cash-on-delivery refunds our team needs to confirm your bank details, so I've passed this on.", "REF-5.4"
     elif "refund" in reasons:
-        why, c = "Refunds are handled by our refund team, so I've passed yours on with your order details [REF-5.1].", "REF-5.1"
+        why, c = "This refund needs a specialist review, so I've passed it on with your order details.", "REF-5.5"
     elif any(k in reasons for k in ("legal", "fraud", "safety", "harassment")):
         why, c = "This needs a specialist, so I've escalated it as a priority [ESC-11.2].", "ESC-11.2"
     elif "asked for a human" in reasons:
@@ -160,7 +232,7 @@ def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, f
         why, c = "I've passed this to our support team [ESC-11.4].", "ESC-11.4"
     cites.append(c)
     lines = [intro + why]
-    nxt = [f for f in decision.facts if f.startswith("Refund timeline")] + decision.next_steps
+    nxt = [_friendly(f) for f in decision.facts if f.startswith("Refund timeline")] + decision.next_steps
     if nxt:
         lines.append(nxt[0].rstrip(".") + ".")
     lines.append(_sla(ticket))
@@ -244,7 +316,7 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
     def finish(reply: str, route: str, model: str, intent: dict[str, Any], confidence: float,
                citations: list[dict[str, Any]], escalated: bool = False, ticket: str | None = None,
                comp: dict[str, Any] | None = None, summarised_now: bool = False) -> dict[str, Any]:
-        reply = chapters(reply)
+        reply = re.sub(r"\s*[\[(](?:[A-Z]{2,5}-)?\d{1,2}\.\d{1,2}[\])]", "", reply)
         citations = [{**c, "id": chapters(c["id"])} for c in citations]
         if route == "human":
             model = "support agent"
@@ -265,6 +337,16 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
     tr.add("pii_redaction", f"masked: {', '.join(pii)}" if pii else "no PII found")
     s.messages.append({"role": "user", "content": redacted})
 
+    if s.help_offered:
+        s.help_offered = False
+        if _YES_HELP.search(redacted):
+            ticket = _ticket(s)
+            tr.add("help_offer", "customer replied to the offer of help → ticket for customer care")
+            intent = {"label": "Call back request", "category": "Others", "confidence": 1.0,
+                      "complexity": "simple", "signals": ["help_requested"]}
+            return finish("Thanks. " + _sla(ticket), "human", "support agent", intent, 1.0,
+                          _cite_objs(["ESC-11.4"], get_index()), True, ticket)
+
     # 2. prompt-injection filter
     if (hit := detect_injection(redacted)):
         tr.add("injection_filter", f"blocked pattern '{hit}'")
@@ -280,6 +362,8 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
         s.order_id = order["order_id"]
     elif s.order_id:
         order = find_order(s.order_id)
+    if order and order["order_id"] in s.order_overrides:          # e.g. cancelled earlier in this chat
+        order = {**order, "status": s.order_overrides[order["order_id"]]}
     tr.add("order_lookup", f"order {order['order_id'][:8]} · {order['status']} · ₹{order['item_price']}" if order
            else "no order linked")
 
@@ -321,6 +405,13 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
     tr.add("guardrail_engine", f"{decision.level} · {decision.action}"
            + (f" · human: {'; '.join(decision.human_reasons)}" if decision.requires_human else ""))
     comp = decision.compensation
+
+    # 5b. routine in-policy requests are DONE by the order system, confirmed by code: no model, 0 tokens
+    if decision.auto_action and order and not decision.requires_human:
+        ref = apply_action(order, decision.auto_action["kind"], commit=not explore, overrides=s.order_overrides)
+        reply, cites = action_reply(decision.auto_action, order, ref, first_turn)
+        tr.add("order_system", f"{decision.auto_action['kind']} → {ref}" + (" (dry run)" if explore else ""))
+        return finish(reply, "action", "order system", intent_pub, 1.0, _cite_objs(cites, get_index()))
 
     # 6. policy RAG
     idx = get_index()
@@ -387,11 +478,13 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
         tr.add("llm2_answer", f"{draft.model} · confidence {sc.detail()}")
 
     if sc.value < GATE or draft.needs_human or not reply:
-        ticket = _ticket(s)
-        reply, cites = handoff_reply(decision, ticket, low_conf=True, first_turn=first_turn)
-        tr.add("confidence_gate", f"{sc.value:.2f} < {GATE} after {which.upper()} → human handoff")
-        return finish(reply, "human", draft.model, intent_pub, sc.value, _cite_objs(cites, idx), True, ticket, comp,
-                      summarised_now)
+        # Not certain, but nothing here needs a person by policy: give the facts we know and
+        # offer customer care on reply, rather than opening a ticket the customer may not need.
+        reply = soft_fallback(order, decision, first_turn)
+        s.help_offered = True
+        tr.add("confidence_gate", f"{sc.value:.2f} < {GATE} after {which.upper()} → verified facts + offer of help")
+        return finish(reply, "fallback", "order data" if order else "none", intent_pub, sc.value, [], False, None,
+                      comp, summarised_now)
 
     tr.add("confidence_gate", f"{sc.value:.2f} ≥ {GATE} → answer released")
     cited = [c for c in dict.fromkeys(draft.cited_ids + conf_mod.CITE.findall(reply)) if c in citations_all]
