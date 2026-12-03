@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>How Ship-Assist works</title>
+  <meta name="description" content="Why Ship-Assist routes each support message to the cheapest component that can answer it safely, with a live route explorer and real token counts.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="arch.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4fa8'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body class="page">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  </svg>
+
+  <header class="topbar page-topbar">
+    <a class="brand" href="/" aria-label="Ship-Assist chat">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-box"/></svg></span>
+      <span class="brand-text"><span class="brand-name">Ship-Assist</span><span class="brand-sub">How it works</span></span>
+    </a>
+    <nav class="topbar-actions" aria-label="Page">
+      <a class="btn btn-quiet" href="/deck/" target="_blank" rel="noopener">
+        <svg class="icon" aria-hidden="true"><use href="#i-slides"/></svg><span class="btn-label-long">Slide deck</span><span class="btn-label-short">Deck</span>
+      </a>
+      <a class="btn btn-primary" href="/">
+        <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Try the assistant</span>
+      </a>
+    </nav>
+  </header>
+
+  <main class="page-main">
+    <section class="intro" aria-labelledby="intro-title">
+      <h1 id="intro-title">Most support messages don’t need the biggest model.</h1>
+      <p class="lead">Ship-Assist sends every customer message to the cheapest part of the system that can answer it safely. Rules handle money and refunds. A small model answers the routine questions. The frontier model only sees the hard ones, and it only reads the few policy clauses that matter.</p>
+      <div class="intro-actions">
+        <a class="btn btn-primary btn-lg" href="#explorer"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Trace a message</span></a>
+        <a class="btn btn-outline btn-lg" href="/"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Try the assistant</span></a>
+      </div>
+      <ol class="ladder" aria-label="Where a message can stop, cheapest first">
+        <li class="lad lad-rule"><span class="lad-name">Code rules</span><span class="lad-what">refunds · escalations · injection</span><span class="lad-cost">0 tokens</span></li>
+        <li class="lad lad-llm1"><span class="lad-name">LLM 1 · fast</span><span class="lad-what">routine questions, confident intent</span><span class="lad-cost">~1.8k</span></li>
+        <li class="lad lad-llm2"><span class="lad-name">LLM 2 · frontier</span><span class="lad-what">hard turns, or LLM 1 below 0.80</span><span class="lad-cost">~2.8k</span></li>
+        <li class="lad lad-human"><span class="lad-name">Human agent</span><span class="lad-what">anything still below 0.80</span><span class="lad-cost">ticket</span></li>
+        <li class="lad lad-naive"><span class="lad-name">Naive design</span><span class="lad-what">every message, whole manual, frontier model</span><span class="lad-cost">~15.6k</span></li>
+      </ol>
+      <dl class="facts" id="facts">
+        <div><dt>Support tickets studied</dt><dd>85,907</dd></div>
+        <div><dt>Policy clauses</dt><dd>78</dd></div>
+        <div><dt>Answer gate</dt><dd>0.80</dd></div>
+        <div><dt>Tokens saved this session</dt><dd id="fact-saved">–</dd></div>
+      </dl>
+    </section>
+
+    <section class="explorer" id="explorer" aria-labelledby="explorer-title">
+      <div class="sec-head">
+        <h2 id="explorer-title">Follow one message through the pipeline</h2>
+        <p>Pick a message. It runs through the real backend as a dry run (no goodwill is granted and nothing is cached), and the path it took lights up with the tokens it cost.</p>
+      </div>
+
+      <div class="explorer-grid">
+        <div class="samples" role="radiogroup" aria-label="Sample messages" id="samples"></div>
+
+        <div class="run" aria-live="polite">
+          <form class="run-form" id="run-form">
+            <label for="run-input" class="sr-only">Or type your own message</label>
+            <input id="run-input" type="text" placeholder="Or type your own message…" autocomplete="off" maxlength="400">
+            <button class="btn btn-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span>Trace</span></button>
+          </form>
+
+          <ol class="stages" id="stages" aria-label="Pipeline stages"></ol>
+
+          <div class="outcome" id="outcome" hidden>
+            <div class="outcome-head">
+              <span class="route-badge" id="out-route"></span>
+              <span class="mono" id="out-model"></span>
+              <span class="mono muted" id="out-conf"></span>
+            </div>
+            <div class="tok" id="out-tokens"></div>
+            <p class="outcome-reply" id="out-reply"></p>
+          </div>
+          <p class="run-empty" id="run-empty">Choose a message on the left to trace it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="routes" aria-labelledby="routes-title">
+      <div class="sec-head">
+        <h2 id="routes-title">Which request goes where</h2>
+        <p>The router reads the intent classifier’s confidence and a handful of complexity signals. Anything involving money or risk is decided in code before a model is called.</p>
+      </div>
+      <div class="route-table" role="table" aria-label="Routing rules">
+        <div class="rt-row rt-head" role="row"><span role="columnheader">Destination</span><span role="columnheader">Gets</span><span role="columnheader">Typical cost</span></div>
+        <div class="rt-row" role="row">
+          <span role="cell"><b class="route-badge rb-none">No model</b></span>
+          <span role="cell">Refund requests, 7+ day delays, fraud, legal threats, safety, “talk to a human”, prompt injection, repeat questions from cache</span>
+          <span role="cell" class="mono">0 tokens</span>
+        </div>
+        <div class="rt-row" role="row">
+          <span role="cell"><b class="route-badge rb-llm1">LLM 1 · fast</b><span class="mono muted" data-model="llm1_model"></span></span>
+          <span role="cell">Simple questions with a confident intent: tracking, return windows, SuperCoins, payment options, small goodwill already approved by code</span>
+          <span role="cell" class="mono">~1.5–2k tokens</span>
+        </div>
+        <div class="rt-row" role="row">
+          <span role="cell"><b class="route-badge rb-llm2">LLM 2 · frontier</b><span class="mono muted" data-model="frontier_model"></span></span>
+          <span role="cell">Anger, items over ₹25,000, several issues at once, unclear intent, or any LLM 1 answer that scored below 0.80</span>
+          <span role="cell" class="mono">~2.5–3k tokens</span>
+        </div>
+        <div class="rt-row" role="row">
+          <span role="cell"><b class="route-badge rb-human">Human agent</b></span>
+          <span role="cell">Every refund, every L3 trigger, and anything LLM 2 can’t answer at 0.80 or above. The customer gets a ticket id and the response-time promise.</span>
+          <span role="cell" class="mono">0 model tokens</span>
+        </div>
+        <div class="rt-row" role="row">
+          <span role="cell"><b class="route-badge rb-llm3">LLM 3 · memory</b><span class="mono muted" data-model="llm3_model"></span></span>
+          <span role="cell">Runs beside the others: once a chat passes 6 messages it folds older turns into a short summary, so later prompts stay small</span>
+          <span role="cell" class="mono">~300 tokens, once</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="savings" aria-labelledby="savings-title">
+      <div class="sec-head">
+        <h2 id="savings-title">Where the tokens are saved</h2>
+        <p>Compared with the simple design most chatbots start with: every message goes to the frontier model with the whole policy manual and the whole chat history attached.</p>
+      </div>
+      <ul class="savers">
+        <li><h3>Rules before models</h3><p>Refunds, escalations and injection attempts are decided by code. Those turns cost nothing, and no model can talk itself into a refund.</p></li>
+        <li><h3>Retrieve, don’t stuff</h3><p>Hybrid search sends about 7 of the 78 policy clauses, not the whole manual: roughly a tenth of the policy text per call.</p></li>
+        <li><h3>Small model first</h3><p>Routine questions stop at the fast model. The frontier model is only paid for when a signal says the turn is hard, or the first answer wasn’t good enough.</p></li>
+        <li><h3>Summarise, don’t replay</h3><p>Long chats send a structured summary plus the last two messages, so a 20-turn conversation costs about as much per turn as a 3-turn one.</p></li>
+      </ul>
+      <div class="session" id="session">
+        <h3>This server, so far</h3>
+        <div class="tok" id="session-tokens"><p class="muted">No messages yet. Trace one above or chat with the assistant.</p></div>
+        <p class="session-routes mono muted" id="session-routes"></p>
+      </div>
+    </section>
+
+    <section class="demo-orders" id="orders" aria-labelledby="orders-title">
+      <div class="sec-head">
+        <h2 id="orders-title">The demo orders</h2>
+        <p>Six orders from a mock database sampled from the dataset, re-dated around 28 Nov 2026. Each one is set up to exercise a different rule, so you can see every route without making anything up.</p>
+      </div>
+      <div class="order-grid" id="order-grid"></div>
+    </section>
+  </main>
+
+  <footer class="about page-foot">
+    <p>Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal<span class="sr-only"> (opens in a new tab)</span></a> · grounded on an 85,907-row customer-care dataset · <a href="/deck/" target="_blank" rel="noopener">slide deck</a></p>
+  </footer>
+
+  <script src="arch.js" defer></script>
+</body>
+</html>

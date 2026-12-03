@@ -1,0 +1,411 @@
+"""The confidence cascade.
+
+redact PII -> injection filter -> intent (+LLM3 zero-shot fallback) -> order lookup ->
+guardrail decision (ONCE per turn) -> policy RAG -> memory pack (LLM3 summary) ->
+semantic cache -> LLM1 / LLM2 -> output validator -> confidence gate 0.8 ->
+(LLM1 < gate -> LLM2 with draft + critique) -> (LLM2 < gate -> human handoff ticket)
+"""
+from __future__ import annotations
+
+import json
+import random
+import re
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import numpy as np
+
+from . import confidence as conf_mod
+from .config import DATA_DIR, settings
+from .guardrails import INJECTION_REFUSAL, GuardrailDecision, decide, detect_injection, redact_pii, validate_output
+from .intent import apply_llm_label, classify, mark_unclear
+from .llm import USAGE, Draft, call_model, est_tokens, extract_json, groq_chat, record_usage
+from .memory import Session, context_messages, get_session, maybe_summarise
+from .memory import public as memory_public
+from .orders import find_order, order_block
+from .rag import Hit, context_block, get_index
+from .semantic_intent import blend
+from .taxonomy import BY_LABEL, LABELS
+
+GATE = settings.confidence_gate
+_CASE_STATS: dict[str, Any] | None = None
+_CACHE: list[tuple[str, np.ndarray, dict[str, Any]]] = []   # semantic answer cache
+
+
+def case_stats() -> dict[str, Any]:
+    global _CASE_STATS
+    if _CASE_STATS is None:
+        p = DATA_DIR / "case_stats.json"
+        _CASE_STATS = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    return _CASE_STATS
+
+
+class Trace:
+    def __init__(self) -> None:
+        self.steps: list[dict[str, Any]] = []
+        self.t = time.perf_counter()
+
+    def add(self, step: str, detail: str) -> None:
+        now = time.perf_counter()
+        self.steps.append({"step": step, "detail": detail, "ms": int((now - self.t) * 1000)})
+        self.t = now
+
+
+SYSTEM_TEMPLATE = """You are Ship-Assist, Shopzilla's AI customer-support assistant for orders, shipping, returns,
+refunds and payments. You are an AI and must never claim to be human.
+
+HARD RULES
+1. Answer ONLY from POLICY CONTEXT, VERIFIED ORDER DATA and GUARDRAIL DECISION below. If they do not cover
+   the question, say you will connect the customer with the team and set needs_human=true.
+2. Cite the clause ids you used in square brackets, e.g. [RET-4.1]. Cite only ids present in POLICY CONTEXT.
+   Order facts are labelled "per your order details".
+3. Money: mention only amounts listed under "Allowed ₹ amounts". Never promise refunds, credits or dates that
+   the GUARDRAIL DECISION does not authorise. You NEVER issue refunds yourself.
+4. Never ask for OTP, CVV, PIN, passwords or full card numbers. The customer is already verified.
+5. Warm, concise, plain language (max ~120 words). Use 1 short apology at most. {first_turn}
+6. HISTORICAL SIGNAL is not policy; use it only to pick tone.
+
+Return ONLY JSON: {{"reply": str, "cited_ids": [str], "self_confidence": float 0-1,
+"needs_human": bool, "reason": str}}
+
+CITABLE IDS (cite only these; cross-references inside clause text are NOT citable): {citable}
+
+POLICY CONTEXT (priority knowledge, use strictly)
+{policy}
+
+VERIFIED ORDER DATA
+{order}
+
+GUARDRAIL DECISION (binding, computed by code)
+{decision}
+
+HISTORICAL SIGNAL (from 85.9k past tickets; not policy)
+{history}
+"""
+
+
+def history_line(label: str) -> str:
+    st = case_stats().get("sub_categories", {}).get(label)
+    if not st:
+        return "none"
+    return (f"'{label}': {st['count']} past tickets, avg CSAT {st['avg_csat']}/5, "
+            f"{st['pct_csat_le2']}% rated ≤2, median first response {st['median_response_min']} min. "
+            f"{'High-dissatisfaction topic: be extra clear and empathetic.' if st['risk'] >= 0.18 else ''}")
+
+
+# ------------------------------------------------------------------ offline responder
+def _first_sentences(text: str, n: int = 2) -> str:
+    text = re.sub(r"\*\*|^- ", "", text, flags=re.M).replace("\n", " ")
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    return " ".join(parts[:n]).strip()
+
+
+def offline_draft(which: str, *, hits: list[Hit], decision: GuardrailDecision, order: dict[str, Any] | None,
+                  first_turn: bool) -> Draft:
+    """Deterministic extractive answer used when no API key is configured."""
+    lines: list[str] = []
+    if first_turn:
+        lines.append("Hi, I'm Ship-Assist, Shopzilla's AI support assistant.")
+    if order:
+        s = f"Per your order details, order {order['order_id'][:8]} ({order['product_category']}) is {order['status'].replace('_', ' ')}"
+        s += f", promised for {order['promised_date']}" if not order.get("delivered_date") else f", delivered on {order['delivered_date']}"
+        lines.append(s + ".")
+        if decision.days_late:
+            lines.append(f"It is {decision.days_late} day(s) past the promised date, and I'm sorry for the wait.")
+    if decision.compensation:
+        lines.append(f"As goodwill I've added ₹{decision.compensation['amount']} in SuperCoins to your account [CMP-6.1].")
+    top = next((h for h in hits if not h.forced), hits[0] if hits else None)
+    cited: list[str] = []
+    if top:
+        lines.append(f"{_first_sentences(top.chunk.body)} [{top.chunk.id}]")
+        cited.append(top.chunk.id)
+    for st in decision.next_steps[:2]:
+        lines.append(st.rstrip(".") + ".")
+    lines.append("Is there anything else I can help you with?")
+    best = max((h.score for h in hits if not h.forced), default=0.0)
+    return Draft(reply=" ".join(lines), cited_ids=cited + (["CMP-6.1"] if decision.compensation else []),
+                 # extractive answers are as good as their evidence: strong retrieval, or verified order data
+                 self_confidence=0.9 if (best >= 0.5 or (order and best >= 0.35)) else 0.5, needs_human=best < 0.2,
+                 reason="offline extractive responder", model=f"offline-{'fast' if which == 'llm1' else 'frontier'}")
+
+
+# ------------------------------------------------------------------ human handoff
+def _sla() -> str:
+    ist = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
+    if 9 <= ist.hour < 21:
+        return "An agent will join this chat in about 2 minutes (business hours 9am-9pm IST)."
+    return "Our team is offline right now (9am-9pm IST); you'll get a reply on this ticket within 12 hours."
+
+
+def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, first_turn: bool) -> tuple[str, list[str]]:
+    reasons = " ".join(decision.human_reasons)
+    cites = ["ESC-11.4"]
+    lines = ["Hi, I'm Ship-Assist, Shopzilla's AI support assistant."] if first_turn else []
+    if low_conf and not decision.requires_human:
+        lines.append("I want to make sure you get the right answer, so I'm connecting you with our team [BOT-12.2].")
+        cites.append("BOT-12.2")
+    elif "7+ days" in reasons:
+        lines.append("Your order is more than a week late. You can cancel it for a full refund (processed by our "
+                     "refund team) or we can escalate it to the courier team [CMP-6.3].")
+        cites.append("CMP-6.3")
+    elif "refund" in reasons:
+        lines.append("Refunds are always processed by our refund team, never by me, so I've passed your request "
+                     "on with your order details [REF-5.1].")
+        cites.append("REF-5.1")
+    elif "legal" in reasons or "fraud" in reasons or "safety" in reasons or "harassment" in reasons:
+        lines.append("This needs a specialist from our team, so I've escalated it as a priority [ESC-11.2].")
+        cites.append("ESC-11.2")
+    elif "asked for a human" in reasons:
+        lines.append("Of course, I'm connecting you with a member of our support team [ESC-11.5].")
+        cites.append("ESC-11.5")
+    else:
+        lines.append("I've passed this to our support team so they can sort it out properly [ESC-11.4].")
+    lines.append(f"Your ticket is **{ticket}**.")
+    if decision.compensation:
+        lines.append(f"I've also added ₹{decision.compensation['amount']} in SuperCoins as goodwill [CMP-6.1].")
+        cites.append("CMP-6.1")
+    facts = [f for f in decision.facts if f.startswith("Refund timeline")]
+    steps = facts + decision.next_steps
+    if steps:
+        lines.append("What happens next:\n" + "\n".join(f"- {s}" for s in steps[:3]))
+    lines.append(_sla())
+    return "\n".join(lines), cites
+
+
+# ------------------------------------------------------------------ helpers
+async def zero_shot_intent(text: str) -> tuple[str | None, float]:
+    if not settings.groq_enabled:
+        return None, 0.0
+    sys = ("Classify the customer-support message into exactly one label from this list. Return JSON "
+           '{"label": str, "confidence": float 0-1}. Use "unclear" if none fits.\nLABELS: ' + " | ".join(LABELS))
+    try:
+        obj = extract_json(await groq_chat(settings.llm3_model, sys, [{"role": "user", "content": text}],
+                                           max_tokens=60)) or {}
+        lab = obj.get("label")
+        return (lab if lab in BY_LABEL else None), float(obj.get("confidence", 0))
+    except Exception:  # noqa: BLE001
+        return None, 0.0
+
+
+async def generate(which: str, *, system: str, msgs: list[dict[str, str]], hits: list[Hit],
+                   decision: GuardrailDecision, order: dict[str, Any] | None, first_turn: bool) -> Draft:
+    live = settings.groq_enabled if which == "llm1" else settings.frontier_enabled
+    if not live:
+        d = offline_draft(which, hits=hits, decision=decision, order=order, first_turn=first_turn)
+        # what the call WOULD have cost (estimate), so offline demos still show the token story
+        record_usage(d.model, est_tokens(system) + sum(est_tokens(m["content"]) for m in msgs),
+                     est_tokens(d.reply), measured=False)
+        return d
+    return await call_model(which, system, msgs)
+
+
+def _ticket(s: Session) -> str:
+    t = f"SZ-{random.randint(100000, 999999)}"
+    s.tickets.append(t)
+    return t
+
+
+# ------------------------------------------------------------------ main entry
+def _naive_baseline(s: Session, reply: str) -> int:
+    """Tokens a naive design would spend on this turn: one frontier call carrying the WHOLE policy
+    document and the FULL un-summarised history, for every message (no routing, no rules, no cache)."""
+    idx = get_index()
+    policy = sum(est_tokens(c.text) for c in idx.chunks)
+    history = sum(est_tokens(m["content"]) for m in s.messages)
+    return est_tokens(SYSTEM_TEMPLATE) + policy + history + est_tokens(reply)
+
+
+def token_report(calls: list[dict[str, Any]], baseline: int) -> dict[str, Any]:
+    used = sum(c["prompt"] + c["completion"] for c in calls)
+    frontier = sum(c["prompt"] + c["completion"] for c in calls if c["model"] == settings.frontier_model
+                   or c["model"] == "offline-frontier")
+    return {"used": used, "frontier": frontier, "baseline": baseline,
+            "saved_pct": round(100 * (1 - used / baseline), 1) if baseline else 0.0,
+            "measured": bool(calls) and all(c["measured"] for c in calls), "calls": calls}
+
+
+STATS: dict[str, Any] = {"turns": 0, "by_route": {}, "used": 0, "frontier": 0, "baseline": 0, "llm_free_turns": 0}
+
+
+async def handle(session_id: str, message: str, *, explore: bool = False) -> dict[str, Any]:
+    """explore=True: a what-if run from the architecture page; nothing is committed to the goodwill ledger
+    and the semantic cache is bypassed so the real route is always shown."""
+    t_start = time.perf_counter()
+    tr = Trace()
+    s = get_session(session_id)
+    first_turn = s.turns == 0
+    message = message.strip()[:4000]
+    calls: list[dict[str, Any]] = []
+    USAGE.set(calls)
+
+    def finish(reply: str, route: str, model: str, intent: dict[str, Any], confidence: float,
+               citations: list[dict[str, Any]], escalated: bool = False, ticket: str | None = None,
+               comp: dict[str, Any] | None = None, summarised_now: bool = False) -> dict[str, Any]:
+        s.messages.append({"role": "assistant", "content": reply})
+        tokens = token_report(list(calls), _naive_baseline(s, reply))
+        STATS["turns"] += 1
+        key = "rule" if model == "guardrail" else route   # code-only refusals are not LLM 1 turns
+        STATS["by_route"][key] = STATS["by_route"].get(key, 0) + 1
+        STATS["used"] += tokens["used"]; STATS["frontier"] += tokens["frontier"]; STATS["baseline"] += tokens["baseline"]
+        STATS["llm_free_turns"] += 0 if calls else 1
+        return {"reply": reply, "route": route, "model_name": model, "intent": intent,
+                "confidence": round(confidence, 3), "citations": citations, "escalated": escalated,
+                "ticket_id": ticket, "compensation": comp, "memory": memory_public(s, summarised_now),
+                "tokens": tokens, "trace": tr.steps, "latency_ms": int((time.perf_counter() - t_start) * 1000)}
+
+    # 1. PII redaction (before anything reaches an LLM or the session log)
+    redacted, pii = redact_pii(message)
+    tr.add("pii_redaction", f"masked: {', '.join(pii)}" if pii else "no PII found")
+    s.messages.append({"role": "user", "content": redacted})
+
+    # 2. prompt-injection filter
+    if (hit := detect_injection(redacted)):
+        tr.add("injection_filter", f"blocked pattern '{hit}'")
+        intent = {"label": "prompt_injection", "category": "Security", "confidence": 1.0,
+                  "complexity": "simple", "signals": ["prompt_injection"]}
+        return finish(INJECTION_REFUSAL, "llm1", "guardrail", intent, 1.0,
+                      [{"id": "BOT-12.6", "title": "Refusing prompt injection and policy overrides", "score": 1.0}])
+    tr.add("injection_filter", "clean")
+
+    # 3. order lookup (tool) — sticky per session
+    order = find_order(message)
+    if order:
+        s.order_id = order["order_id"]
+    elif s.order_id:
+        order = find_order(s.order_id)
+    tr.add("order_lookup", f"order {order['order_id'][:8]} · {order['status']} · ₹{order['item_price']}" if order
+           else "no order linked")
+
+    # 4. intent classifier (+ LLM3 zero-shot fallback when confidence < gate)
+    res = classify(redacted, order=order, prior_labels=s.prior_labels, case_stats=case_stats(),
+                   pii_types=pii, gate=GATE)
+    lex_top = res.top
+    res.top = blend(res.top, redacted)
+    res.label, res.confidence = res.top[0]
+    res.category = BY_LABEL[res.label].category
+    res.guess = res.label if res.confidence < GATE else None
+    tr.add("intent_classifier", f"TF-IDF {lex_top[0][0]}:{lex_top[0][1]:.2f} ⊕ MiniLM-kNN → "
+           f"{res.label} p={res.confidence:.2f} · {res.complexity}"
+           + (f" · signals: {', '.join(res.signals)}" if res.signals else ""))
+    if res.confidence < GATE:
+        # hierarchical backoff: sibling sub-labels of the same policy group share probability mass
+        g = BY_LABEL[res.label].group
+        mass = sum(p for lab_, p in res.top if BY_LABEL[lab_].group == g)
+        if mass >= GATE:
+            tr.add("intent_group_backoff", f"sub-label p={res.confidence:.2f} but group {g} mass={mass:.2f} ≥ {GATE}")
+            res.confidence, res.source, res.guess = mass, "group-backoff", None
+    if res.confidence < GATE:
+        lab, c = await zero_shot_intent(redacted)
+        if lab and c >= GATE:
+            apply_llm_label(res, lab, c)
+            tr.add("intent_llm3_fallback", f"{settings.llm3_model} → {lab} ({c:.2f})")
+        else:
+            mark_unclear(res)
+            tr.add("intent_llm3_fallback", "unavailable offline" if not settings.groq_enabled
+                   else f"no confident label ({c:.2f}) → unclear, route to LLM 2")
+    if res.label != "unclear":
+        s.prior_labels.append(res.label)
+    intent_pub = res.public()
+    group = BY_LABEL[res.label].group if res.label in BY_LABEL else (res.guess and BY_LABEL[res.guess].group)
+
+    # 5. guardrail decision — computed exactly ONCE per turn and shared by every route
+    decision = decide(group=group or "", label=res.label, text=redacted, order=order, signals=res.signals,
+                      commit=not explore)
+    tr.add("guardrail_engine", f"{decision.level} · {decision.action}"
+           + (f" · goodwill ₹{decision.compensation['amount']}" if decision.compensation else "")
+           + (f" · human: {'; '.join(decision.human_reasons)}" if decision.requires_human else ""))
+    comp = decision.compensation
+
+    # 6. policy RAG
+    idx = get_index()
+    q_clean = re.sub(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[0-9a-f]{8,}\b", " ", redacted, flags=re.I)
+    query = q_clean if not s.summary else f"{q_clean}\n(context: {s.summary[:200]})"
+    hits = idx.search(query, group=group, label=res.guess or res.label,
+                      extra_ids=(["ESC-11.4"] if decision.requires_human else [])
+                      + (["CMP-6.1", "CMP-6.3"] if (decision.compensation or decision.days_late) else []))
+    retrieval = max((h.score for h in hits if not h.forced), default=0.0)
+    tr.add("policy_rag", f"{idx.emb.kind if idx.emb else '?'} + BM25 → RRF · top "
+           + ", ".join(f"{h.chunk.id}{'*' if h.forced else ''}({h.score:.2f})" for h in hits[:6]))
+    citations_all = {h.chunk.id: h for h in hits}
+
+    # 7. memory (LLM3 rolling summary + last 2 messages)
+    summarised_now, sum_model = await maybe_summarise(s)
+    if summarised_now:
+        tr.add("memory_llm3", f"{sum_model} folded older turns into summary; keeping last 2 messages verbatim")
+
+    # 8a. hard L3 → policy-mandated human handoff (deterministic template, no LLM needed)
+    if decision.requires_human:
+        ticket = _ticket(s)
+        reply, cites = handoff_reply(decision, ticket, low_conf=False, first_turn=first_turn)
+        tr.add("route", "L3 policy trigger → human handoff")
+        return finish(reply, "human", "handoff", intent_pub, 1.0, _cite_objs(cites, idx), True, ticket, comp,
+                      summarised_now)
+
+    # 8b. semantic answer cache (generic questions only)
+    qv = None
+    if not order and res.label != "unclear" and not explore:
+        qv = idx.encode_query(redacted)
+        for lab, vec, resp in _CACHE:
+            if lab == f"{res.label}|{first_turn}" and float(vec @ qv) > 0.95:
+                tr.add("semantic_cache", f"hit (cos {float(vec @ qv):.3f}) → skipped LLM call")
+                return finish(resp["reply"], resp["route"], resp["model_name"] + " (cached)", intent_pub,
+                              resp["confidence"], resp["citations"], summarised_now=summarised_now)
+
+    # 9. route + generate
+    simple = res.complexity == "simple" and res.label != "unclear" and decision.level != "L2"
+    which = "llm1" if simple else "llm2"
+    tr.add("router", f"{'simple' if simple else 'complex/unclear/L2 (' + decision.level + ')'} → {which.upper()}")
+    pol = context_block(hits)
+    system = SYSTEM_TEMPLATE.format(
+        first_turn="This is the first message: briefly say you are Shopzilla's AI assistant." if first_turn else "",
+        citable=", ".join(citations_all), policy=pol, order=order_block(order), decision=decision.to_prompt(), history=history_line(res.guess or res.label))
+    ctx_text = pol + "\n" + order_block(order) + "\n" + decision.to_prompt() + "\n" + " ".join(decision.next_steps)
+    msgs = context_messages(s)
+
+    draft = await generate(which, system=system, msgs=msgs, hits=hits, decision=decision, order=order,
+                           first_turn=first_turn)
+    reply, viol, sc = _check(draft, decision, ctx_text, set(citations_all), retrieval, res.confidence)
+    tr.add(f"{which}_answer", f"{draft.model}{' ERROR ' + draft.error if draft.error else ''} · confidence {sc.detail()}"
+           + (f" · validator removed: {', '.join(viol)}" if viol else ""))
+
+    if which == "llm1" and (sc.value < GATE or draft.needs_human):
+        critique = (f"A faster model drafted this answer but it scored {sc.value:.2f} (< {GATE}) "
+                    f"[{', '.join(sc.penalties) or 'weak grounding'}; needs_human={draft.needs_human}]. "
+                    f"Draft: \"{draft.reply[:600]}\". Write a better, fully grounded answer with citations.")
+        tr.add("cascade", "LLM 1 below gate → escalating to LLM 2 with draft + critique")
+        which = "llm2"
+        # critique goes into the system prompt so user/assistant turns keep strict alternation
+        draft = await generate("llm2", system=system + f"\n\nINTERNAL REVIEW (not from the customer)\n{critique}",
+                               msgs=msgs, hits=hits, decision=decision, order=order, first_turn=first_turn)
+        reply, viol, sc = _check(draft, decision, ctx_text, set(citations_all), retrieval, res.confidence)
+        tr.add("llm2_answer", f"{draft.model} · confidence {sc.detail()}")
+
+    if sc.value < GATE or draft.needs_human or not reply:
+        ticket = _ticket(s)
+        reply, cites = handoff_reply(decision, ticket, low_conf=True, first_turn=first_turn)
+        tr.add("confidence_gate", f"{sc.value:.2f} < {GATE} after {which.upper()} → human handoff")
+        return finish(reply, "human", draft.model, intent_pub, sc.value, _cite_objs(cites, idx), True, ticket, comp,
+                      summarised_now)
+
+    tr.add("confidence_gate", f"{sc.value:.2f} ≥ {GATE} → answer released")
+    cited = [c for c in dict.fromkeys(draft.cited_ids + conf_mod.CITE.findall(reply)) if c in citations_all]
+    out = finish(reply, which, draft.model, intent_pub, sc.value,
+                 [citations_all[c].public() for c in cited], False, None, comp, summarised_now)
+    if qv is not None and not comp and not explore:
+        _CACHE.append((f"{res.label}|{first_turn}", qv, {k: out[k] for k in ("reply", "route", "model_name", "confidence", "citations")}))
+        del _CACHE[:-200]
+    return out
+
+
+def _check(draft: Draft, decision: GuardrailDecision, ctx_text: str, retrieved: set[str], retrieval: float,
+           intent_conf: float) -> tuple[str, list[str], conf_mod.Score]:
+    reply, viol = validate_output(draft.reply, decision, ctx_text) if draft.reply else ("", [])
+    sc = conf_mod.score(reply, draft.cited_ids, retrieved_ids=retrieved, context_text=ctx_text,
+                        self_conf=draft.self_confidence, retrieval=retrieval, intent_conf=intent_conf,
+                        violations=viol)
+    return reply, viol, sc
+
+
+def _cite_objs(ids: list[str], idx: Any) -> list[dict[str, Any]]:
+    return [{"id": i, "title": idx.by_id[i].title, "score": 1.0} for i in dict.fromkeys(ids) if i in idx.by_id]
