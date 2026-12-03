@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>How Ship-Assist works</title>
   <meta name="description" content="Why Ship-Assist routes each support message to the cheapest component that can answer it safely, with a live route explorer and real token counts.">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="arch.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4fa8'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body class="page">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 9.8V19h11V9.8"/><path d="M10 19v-5h4v5"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
     <symbol id="i-slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
@@ -28,6 +29,9 @@
       <span class="brand-text"><span class="brand-name">Ship-Assist</span><span class="brand-sub">How it works</span></span>
     </a>
     <nav class="topbar-actions" aria-label="Page">
+      <a class="btn btn-outline" href="/" aria-label="Back to home (the chat)">
+        <svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span>
+      </a>
       <a class="btn btn-quiet" href="/deck/" target="_blank" rel="noopener">
         <svg class="icon" aria-hidden="true"><use href="#i-slides"/></svg><span class="btn-label-long">Slide deck</span><span class="btn-label-short">Deck</span>
       </a>
@@ -199,7 +203,7 @@
       </div>
       <div class="arch-key">
    <span><b>Thick outline</b> deterministic code, no model</span>
-   <span><b>Blue</b> a model call</span>
+   <span><b>Lilac</b> a model call</span>
    <span><b>Orange</b> a human takes over</span>
    <span><b>Cylinders</b> data on disk</span>
   </div>
