@@ -21,8 +21,10 @@
     form: $("#composer"),
     input: $("#input"),
     send: $("#send"),
-    orders: $("#orders"),
-    ordersList: $("#orders-list"),
+    demoFloat: $("#demo-float"),
+    demoBtn: $("#demo-btn"),
+    demoMenu: $("#demo-menu"),
+    demoList: $("#demo-list"),
     statusDot: $("#status .status-dot"),
     statusLabel: $("#status .status-label"),
     statusModels: $("#status-models"),
@@ -161,10 +163,28 @@
   }
 
   const ROUTES = {
-    llm1: { label: "LLM 1 · fast", cls: "route-llm1" },
-    llm2: { label: "LLM 2 · frontier", cls: "route-llm2" },
+    llm1: { label: "Fast LLM", cls: "route-llm1" },
+    llm2: { label: "Frontier LLM", cls: "route-llm2" },
     human: { label: "Human agent", cls: "route-human" },
+    rule: { label: "Safety filter", cls: "route-rule" },
   };
+  const routeOf = (r) => (r.model_name === "guardrail" ? ROUTES.rule : ROUTES[r.route]) || { label: humanize(r.route) || "Unknown", cls: "route-llm1" };
+
+  // What an answer drew on, in plain words, read off the backend trace.
+  function referred(r) {
+    const steps = new Map((Array.isArray(r.trace) ? r.trace : []).map((t) => [t.step, t.detail || ""]));
+    const out = [];
+    if (steps.has("policy_rag")) out.push("Policy RAG");
+    if ((steps.get("order_lookup") || "").startsWith("order ")) out.push("Order lookup");
+    if (steps.has("guardrail_engine")) out.push("Policy rules");
+    if ((r.memory || {}).summarised) out.push("Summary LLM");
+    if ((steps.get("intent_llm3_fallback") || "").includes("→")) out.push("Intent helper LLM");
+    if (steps.has("semantic_cache")) out.push("Cached answer");
+    if (steps.has("llm1_answer")) out.push("Fast LLM");
+    if (steps.has("llm2_answer")) out.push(steps.has("cascade") ? "Frontier LLM (second try)" : "Frontier LLM");
+    if (r.model_name === "guardrail") out.push("Safety filter");
+    return out;
+  }
   const pct = (x) => Math.round(Math.max(0, Math.min(1, Number(x) || 0)) * 100) + "%";
   const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
   const humanize = (s) => String(s || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
@@ -189,7 +209,13 @@
     requestAnimationFrame(() => els.chat.scrollTo({ top: els.chat.scrollHeight, behavior }));
   }
 
-  function setEmpty(isEmpty) { els.empty.hidden = !isEmpty; }
+  let demoReady = false;
+  function setEmpty(isEmpty) {
+    els.empty.hidden = !isEmpty;
+    // the demo-order button is a starting point only: gone once the chat starts, back on New chat
+    if (els.demoFloat) els.demoFloat.hidden = !(isEmpty && demoReady);
+    if (!isEmpty) closeDemo();
+  }
 
   /* ---------- Message rendering ---------- */
 
@@ -205,68 +231,38 @@
   }
 
   function whyStrip(r) {
-    const route = ROUTES[r.route] || { label: humanize(r.route) || "Unknown route", cls: "route-llm1" };
+    const route = routeOf(r);
     const intent = r.intent || {};
     const citations = Array.isArray(r.citations) ? r.citations : [];
     const trace = Array.isArray(r.trace) ? r.trace : [];
-    const mem = r.memory || {};
+    const tk = r.tokens;
+    const saved = tk && tk.baseline ? Math.max(0, Math.round(100 * (1 - (tk.used || 0) / tk.baseline))) : null;
 
     const summaryBits = [
       h("span", { class: "route " + route.cls, text: route.label }),
-      r.model_name ? h("span", { class: "model", text: r.model_name }) : null,
-      h("span", { class: "sum-sep", "aria-hidden": "true" }),
       meter(r.confidence),
-      citations.length ? h("span", { class: "tag" }, [icon("doc"), citations.length + (citations.length === 1 ? " clause" : " clauses")]) : null,
-      mem.summarised ? h("span", { class: "tag" }, [icon("layers"), "Context summarised"]) : null,
-      h("span", { class: "why-toggle" }, ["Why this answer", icon("chevron")]),
+      saved != null ? h("span", { class: "tag tag-saved", text: saved + "% tokens saved" }) : null,
+      h("span", { class: "why-toggle" }, [h("span", { class: "why-label", text: "Why this answer" }), icon("chevron")]),
     ];
 
     const rows = [];
     const row = (term, ...dd) => rows.push(h("dt", { text: term }), h("dd", null, dd));
 
-    row("Route", h("span", { class: "route " + route.cls, text: route.label }), " ",
-      r.model_name ? h("span", { class: "model", text: r.model_name }) : null);
-
-    if (intent.label) {
-      row("Intent",
-        h("strong", { text: humanize(intent.label) }),
-        intent.category ? h("span", { class: "sub", text: " · " + humanize(intent.category) }) : null,
-        intent.complexity ? h("span", { class: "sub", text: " · " + intent.complexity }) : null,
+    row("Answered by", h("span", { class: "route " + route.cls, text: route.label }));
+    const refs = referred(r);
+    if (refs.length) row("Referred", h("div", { class: "chips" }, refs.map((x) => h("span", { class: "ref-chip", text: x }))));
+    if (intent.label && intent.label !== "prompt_injection") {
+      row("Topic", h("strong", { text: humanize(intent.label) }),
         typeof intent.confidence === "number" ? h("span", { class: "sub", text: " · " + pct(intent.confidence) + " sure" }) : null);
-      if (Array.isArray(intent.signals) && intent.signals.length) {
-        row("Signals", h("span", { class: "signals", text: intent.signals.map(humanize).join(", ") }));
-      }
     }
-
     const low = (Number(r.confidence) || 0) < GATE;
     row("Confidence", meter(r.confidence, true),
-      h("span", { class: "gate-note", text: low ? "below the 0.8 gate" : "passes the 0.8 gate" }));
-
+      h("span", { class: "gate-note", text: low ? "below 0.8, so a person takes over" : "passes the 0.8 gate" }));
     if (citations.length) {
-      row("Policy cited", h("div", { class: "chips" }, citations.map((c) =>
-        h("span", { class: "cite", title: (c.title || c.id) + (typeof c.score === "number" ? " · match " + c.score.toFixed(2) : "") }, [
-          h("b", { text: c.id }), c.title ? h("span", { text: c.title }) : null,
-        ]))));
+      row("Policy", h("div", { class: "chips" }, citations.map((c) =>
+        h("span", { class: "cite", title: c.title || c.id }, [h("b", { text: c.id }), c.title ? h("span", { text: c.title }) : null]))));
     }
-    if (r.compensation && r.compensation.amount) {
-      row("Compensation", h("span", { class: "tag" }, [icon("gift"),
-        h("strong", { text: inr(r.compensation.amount) }), " " + humanize(r.compensation.type || "goodwill credit")]));
-    }
-    if (r.ticket_id) {
-      row("Ticket", h("span", { class: "tag" }, [icon("ticket"), h("span", { class: "model", text: r.ticket_id })]));
-    }
-    if (mem.summarised) {
-      row("Memory", h("span", { class: "memory-note" }, [
-        "Earlier turns were summarised" + (mem.turns ? " (" + mem.turns + " turns)" : ""),
-        mem.summary ? h("q", { text: " " + mem.summary }) : null,
-      ]));
-    } else if (mem.turns) {
-      row("Memory", h("span", { class: "memory-note", text: mem.turns + (mem.turns === 1 ? " turn" : " turns") + " in context" }));
-    }
-
-    const tk = r.tokens;
     if (tk && tk.baseline) {
-      const saved = Math.max(0, Math.round(100 * (1 - (tk.used || 0) / tk.baseline)));
       row("Tokens", h("span", { class: "tokens-note" }, [
         h("b", { text: (tk.used || 0).toLocaleString("en-IN") }),
         (tk.used ? (tk.measured ? " used" : " used (est.)") : " used, no model call") + " vs " + tk.baseline.toLocaleString("en-IN") + " for a naive design · ",
@@ -275,13 +271,12 @@
     }
 
     const body = [h("dl", { class: "why-grid" }, rows)];
-
     if (trace.length) {
-      const total = r.latency_ms || trace.reduce((a, t) => a + (Number(t.ms) || 0), 0);
+      const total = r.latency_ms || trace.reduce((a2, t) => a2 + (Number(t.ms) || 0), 0);
       body.push(h("details", { class: "trace" }, [
-        h("summary", null, [icon("chevron"), "Trace · " + trace.length + " steps", h("span", { class: "ms-total", text: total + " ms" })]),
+        h("summary", null, [icon("chevron"), "Technical trace · " + trace.length + " steps", h("span", { class: "ms-total", text: total + " ms" })]),
         h("ol", { class: "trace-list" }, trace.map((t) => h("li", null, [
-          h("span", { class: "trace-step", text: t.step }),
+          h("span", { class: "trace-step", text: humanize(t.step) }),
           h("span", { class: "trace-detail", text: t.detail || "" }),
           h("span", { class: "trace-ms", text: (Number(t.ms) || 0) + " ms" }),
         ]))),
@@ -298,17 +293,6 @@
     setEmpty(false);
     const handoff = r.escalated || r.route === "human";
     const card = h("div", { class: "card" });
-    if (handoff) {
-      card.append(h("div", { class: "handoff-banner" }, [
-        icon("person"),
-        h("div", null, [
-          h("strong", { text: "Handed to a Shopzilla support agent" }),
-          h("span", null, r.ticket_id
-            ? ["Ticket ", h("span", { class: "mono", text: r.ticket_id }), " · a person will pick this up and reply in this chat."]
-            : ["A person will pick this up and reply in this chat."]),
-        ]),
-      ]));
-    }
     card.append(h("div", { class: "reply", html: renderMarkdown(r.reply) }));
     card.append(whyStrip(r));
 
@@ -431,12 +415,11 @@
       const live = hlt.mode === "live";
       els.statusDot.dataset.state = MOCK ? "mock" : live ? "live" : "offline";
       els.statusLabel.textContent = MOCK ? "Mock mode" : live ? "Live" : "Offline mode";
-      const models = [hlt.groq ? hlt.llm1_model : null, hlt.frontier ? hlt.frontier_model : null].filter(Boolean);
-      els.statusModels.textContent = models.join(" + ");
+      els.statusModels.textContent = "";
       const title = MOCK
         ? "Canned demo responses, no backend calls"
         : live
-          ? "Models online: LLM 1 " + (hlt.groq ? hlt.llm1_model : "unavailable") + ", LLM 2 " + (hlt.frontier ? hlt.frontier_model : "unavailable")
+          ? "Fast and frontier LLMs are online"
           : "No model keys configured: answers come from the rules engine and policy retrieval only";
       els.statusDot.parentElement.title = title;
     } catch (_) {
@@ -449,31 +432,57 @@
 
   /* ---------- Demo orders ---------- */
 
+  function closeDemo() {
+    if (!els.demoMenu || els.demoMenu.hidden) return;
+    els.demoMenu.hidden = true;
+    els.demoBtn.setAttribute("aria-expanded", "false");
+  }
+  function openDemo() {
+    els.demoMenu.hidden = false;
+    els.demoBtn.setAttribute("aria-expanded", "true");
+    const first = els.demoList.querySelector("button");
+    if (first) first.focus();
+  }
+
   async function loadOrders() {
     try {
       const list = await api.orders();
       if (!Array.isArray(list) || !list.length) return;
-      els.ordersList.replaceChildren(...list.slice(0, 8).map((o) => {
-        const meta = [o.product_category, o.item_price != null ? inr(o.item_price) : null, humanize(o.status)].filter(Boolean).join(" · ");
-        const b = h("button", {
-          type: "button", class: "order-chip",
-          title: meta + (o.lesson ? "\n" + o.lesson + (o.expect ? "\nExpected route: " + o.expect : "") : ""),
-          "aria-label": (o.scenario ? "Demo order " + o.order_id.slice(0, 8) + ": " + o.scenario + ". " + (o.lesson || "") + " Inserts a sample question." : "Insert order ID " + o.order_id),
-        }, [h("b", { text: o.order_id.slice(0, 8) }), h("span", { text: o.scenario || humanize(o.status) || humanize(o.product_category) })]);
-        // a chip drops in a realistic question about that order (the full id is in it), ready to send or edit
+      els.demoList.replaceChildren(...list.slice(0, 8).map((o) => {
+        const short = o.order_id.slice(0, 8);
+        const b = h("button", { type: "button", class: "demo-item", role: "menuitem", title: o.lesson || "" }, [
+          h("span", { class: "demo-top" }, [h("b", { class: "demo-id", text: short }), h("span", { class: "demo-expect", text: o.expect || "" })]),
+          h("span", { class: "demo-scenario", text: o.scenario || humanize(o.status) }),
+          h("span", { class: "demo-meta", text: [o.product_category, o.item_price != null ? inr(o.item_price) : null].filter(Boolean).join(" · ") }),
+        ]);
+        // drops a realistic question about that order (full id inside) into the composer, ready to send or edit
         b.addEventListener("click", () => {
-          if (o.try && !els.input.value.trim()) {
-            els.input.value = o.try.replace(o.order_id.slice(0, 8), o.order_id);
-            els.input.dispatchEvent(new Event("input", { bubbles: true }));
-            els.input.focus();
-          } else insertAtCaret(o.order_id);
+          els.input.value = (o.try || "Order " + short).replace(short, o.order_id);
+          els.input.dispatchEvent(new Event("input", { bubbles: true }));
+          closeDemo();
+          els.input.focus();
         });
         return b;
       }));
-      els.orders.hidden = false;
+      demoReady = true;
+      setEmpty(!els.messages.children.length);
     } catch (_) {
-      els.orders.hidden = true;
+      demoReady = false;
     }
+  }
+  if (els.demoBtn) {
+    els.demoBtn.addEventListener("click", () => (els.demoMenu.hidden ? openDemo() : closeDemo()));
+    document.addEventListener("click", (e) => { if (!els.demoFloat.contains(e.target)) closeDemo(); });
+    els.demoFloat.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeDemo(); els.demoBtn.focus(); }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const items = [...els.demoList.querySelectorAll("button")];
+        const i = items.indexOf(document.activeElement);
+        if (i === -1) return;
+        e.preventDefault();
+        items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+      }
+    });
   }
 
   /* ---------- New chat ---------- */
@@ -605,9 +614,14 @@
 
   const narrow = matchMedia("(max-width: 480px)");
   const setPlaceholder = () => {
-    els.input.placeholder = narrow.matches ? "Describe your issue" : "Describe the issue, include your order ID if you have it";
+    els.input.placeholder = narrow.matches ? "Describe the issue, include order ID" : "Describe the issue, include order ID";
   };
   setPlaceholder();
+  // the demo-order button floats just under the header, whatever height the header wraps to
+  const topbar = document.querySelector(".topbar");
+  const syncTopbar = () => document.documentElement.style.setProperty("--topbar-h", (topbar ? topbar.offsetHeight : 55) + "px");
+  syncTopbar();
+  addEventListener("resize", syncTopbar);
   if (narrow.addEventListener) narrow.addEventListener("change", setPlaceholder);
 
   // "Try in chat" links from the How-it-works page arrive as ?q=<message>: prefill, don't auto-send

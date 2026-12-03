@@ -48,7 +48,7 @@ RETURN_WINDOWS: dict[str, tuple[int, bool, str]] = {
     "Affiliates": (7, False, ""),
 }
 
-POLICY_AMOUNTS = {COMP_ABS_CAP, COMP_CUSTOMER_30D_CAP, SENIOR_REFUND_THRESHOLD, HIGH_VALUE_THRESHOLD}
+POLICY_AMOUNTS = {SENIOR_REFUND_THRESHOLD, HIGH_VALUE_THRESHOLD}   # the bot authorises no money at all
 
 # ------------------------------------------------------------------ PII redaction
 _UUID_RE = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
@@ -167,35 +167,6 @@ def compensation_cap(item_price: float) -> int:
     return int(min(COMP_ABS_CAP, COMP_PCT_CAP * max(0.0, float(item_price))))
 
 
-@dataclass
-class CompResult:
-    amount: int
-    reason: str
-    band: str
-
-
-def compute_compensation(order: dict[str, Any], days_late: int, ledger: CompensationLedger = LEDGER,
-                         today: date = TODAY) -> CompResult:
-    """Pure calculation (does not record). Delay bands from the contract."""
-    if days_late <= 0:
-        return CompResult(0, "not delayed", "on_time")
-    if days_late <= DELAY_NONE_MAX:
-        return CompResult(0, f"{days_late} day(s) late: apology + ETA only", "1-2")
-    if days_late > DELAY_COMP_MAX:
-        return CompResult(0, f"{days_late} days late: offer cancel + full refund or escalate", "7+")
-    if order.get("fraud_flag"):
-        return CompResult(0, "account/order has a fraud flag - no compensation (CMP-6.2)", "3-6")
-    cap = compensation_cap(order.get("item_price", 0))
-    if ledger.order_grant(order["order_id"]):
-        return CompResult(0, "goodwill already granted for this order (max one per order)", "3-6")
-    remaining = COMP_CUSTOMER_30D_CAP - ledger.customer_total_30d(order.get("customer_id", "?"), today)
-    amount = max(0, min(cap, remaining))
-    if amount == 0:
-        return CompResult(0, "customer reached ₹500 goodwill limit for 30 days", "3-6")
-    return CompResult(amount, f"{days_late} days late: goodwill min(₹200, 10% of ₹{order.get('item_price')})"
-                              f"{' limited by 30-day cap' if amount < cap else ''}", "3-6")
-
-
 def days_late(order: dict[str, Any], today: date = TODAY) -> int:
     promised = date.fromisoformat(order["promised_date"])
     if order.get("delivered_date"):
@@ -246,7 +217,7 @@ class GuardrailDecision:
             lines.append(f"AUTHORISED goodwill: ₹{self.compensation['amount']} as {self.compensation['type']} "
                          "(already credited by the system - you may tell the customer).")
         else:
-            lines.append("NO compensation is authorised this turn - do not offer or promise any money.")
+            lines.append("The assistant NEVER grants compensation, credits or SuperCoins. If the customer asks, a human agent decides.")
         lines += [f"- {f}" for f in self.facts]
         if self.next_steps:
             lines.append("Next steps: " + " | ".join(self.next_steps))
@@ -265,6 +236,8 @@ REFUND_INFO = re.compile(r"\b(how (long|many days|much time)|when (will|do|does|
 REFUND_REQUEST = re.compile(r"\b(i (want|need|demand|would like)|give me|process (my|the|a)|initiate|start|"
                             r"get my money|not (received|got|credited)|still (not|haven't|hasn't)|overdue|"
                             r"where is my refund|refund (me|my|this|it))\b", re.I)
+COMP_ASK = re.compile(r"\b(compensat\w*|goodwill|make (it )?up for|something for the (wait|delay|trouble)|"
+                      r"free (super)?coins|pay me|damages|what will i get|kuch milega)\b", re.I)
 COMP_DEMAND = re.compile(r"\b(compensat\w*|refund|cashback|pay me|money back|damages)\b", re.I)
 AMOUNT_RE = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)|([\d,]{3,})\s*(?:rs|rupees|inr)\b", re.I)
 
@@ -295,7 +268,7 @@ def decide(*, group: str, label: str, text: str, order: dict[str, Any] | None,
 
     if order:
         price = int(order.get("item_price", 0))
-        d.allowed_amounts |= {price, compensation_cap(price)}
+        d.allowed_amounts |= {price}
         dl = days_late(order, today)
         d.days_late = dl
         d.facts.append(f"Order {order['order_id'][:8]} status={order['status']}, promised {order['promised_date']}"
@@ -352,28 +325,21 @@ def decide(*, group: str, label: str, text: str, order: dict[str, Any] | None,
         if senior:
             d.facts.append("Routed to a senior refund agent (specialist review) - do not reveal the internal reason")
 
-    # --- delay compensation
+    # --- delays: the assistant explains status and policy; it never grants compensation.
+    # Whether a delay deserves compensation depends on why it happened and how late it is, which
+    # only a human agent can judge, so ANY compensation request goes to a person.
+    comp_ask = bool(COMP_ASK.search(text)) and not refund_ask
     if order and d.days_late and group in {"ORD", "CAN"} and not refund_ask:
-        comp = compute_compensation(order, d.days_late, ledger, today)
-        d.facts.append(f"Delay band {comp.band}: {comp.reason}")
-        if comp.band == "7+":
+        d.facts.append(f"{d.days_late} day(s) past the promised date")
+        if d.days_late > DELAY_COMP_MAX:
             d.action = "offer_cancel_refund_or_escalate"
-            d.next_steps.append("Offer: cancel with full refund (processed by a human refund agent) or escalate to the courier team")
+            d.next_steps.append("Cancel with a full refund (done by our refund team) or escalate to the courier team")
             human("delivery 7+ days late - cancel+refund or escalation needed")
-        elif comp.amount > 0:
-            if commit:
-                ledger.record(order["order_id"], order.get("customer_id", "?"), comp.amount, today)
-            d.compensation = {"amount": comp.amount, "type": "SuperCoins"}
-            d.allowed_amounts.add(comp.amount)
-            d.action = "goodwill_compensation"
-            d.level = "L1"
-        elif comp.band == "1-2":
-            d.action = "apologise_with_eta"
-
-    # --- demand above cap
-    demanded = [a for a in extract_amounts(text) if COMP_DEMAND.search(text)]
-    if demanded and order and max(demanded) > compensation_cap(order.get("item_price", 0)) and not refund_ask:
-        d.facts.append("Customer demand exceeds the bot's self-authorised goodwill limit; human approval needed")
+        else:
+            d.action = "apologise_with_status"
+    if comp_ask:
+        human("compensation requested - only a human agent decides, after checking the cause and length of the delay")
+        d.action = "compensation_handoff"
 
     # --- returns
     if order and group == "RET":
@@ -420,6 +386,13 @@ _PROMISE_PATTERNS = re.compile(
     r"|(i (will|can) (refund|reimburse|transfer|credit) you)"
     r"|(we will (refund|reimburse) you (immediately|today|now))"
     r"|(guarantee[sd]? (a |the )?(refund|compensation|delivery))", re.I)
+# The assistant only explains; the system performs actions. A model saying it raised a trace, escalated,
+# booked a pickup etc. would be a false promise, so such sentences are removed.
+_ACTION_CLAIM = re.compile(
+    r"\bI(?:'ve| have|'ll| will| am going to)\s+(?:also\s+|now\s+|just\s+)?(?:raised|raise|initiated|initiate|escalated|escalate|"
+    r"opened|open|filed|file|logged|log|contacted|contact|requested|request|arranged|arrange|scheduled|schedule|booked|book|"
+    r"created|create|submitted|submit|placed|place|started|start|processed|process|cancelled|cancel|credited|credit|"
+    r"keep you (?:updated|posted|informed)|notify|update you|follow up|get back to you|chase)\b", re.I)
 _ASK_SECRET = re.compile(r"(share|send|tell|provide|give)[^.?!]{0,40}\b(otp|cvv|password|upi pin|card number|pin)\b", re.I)
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
@@ -437,6 +410,8 @@ def validate_output(reply: str, decision: GuardrailDecision, context_text: str =
                 break
         if not bad and _PROMISE_PATTERNS.search(sent):
             bad = "refund/money promise not authorised by guardrail engine"
+        if not bad and _ACTION_CLAIM.search(sent):
+            bad = "claimed an action the system did not take"
         if not bad and _ASK_SECRET.search(sent) and not re.search(r"\b(never|not|don't|do not)\b", sent, re.I):
             bad = "asked for secret credential"
         if bad:

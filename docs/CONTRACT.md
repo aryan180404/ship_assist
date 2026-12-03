@@ -17,9 +17,9 @@ Portfolio link (must appear in the deck and in the chat UI footer/about): https:
 - `##` = section (e.g. `## 2. Refund & Compensation Policy`). Body of a clause = plain prose + bullet lists, ~60-200 words, self-contained (each chunk must make sense alone).
 - Ids: POL (company), TONE, ORD (orders/tracking/delay), RET (returns/pickup/replacement), REF (refunds), CMP (compensation guardrails), CAN (cancellation), PAY (payments/wallet/EMI/paylater), ACC (account/login), FRD (fraud/security), ESC (escalation & human handoff), BOT (AI-specific rules: disclosure, privacy, what bot must never do), PRM (promise matrix: self-authorised / approval-needed / never).
 
-## Compensation guardrails (hard numbers — backend enforces in code, doc states them)
-- Bot may self-authorise goodwill compensation (Shopzilla SuperCoins/voucher) up to **₹200** OR **10% of item price, whichever is lower**, max **one** per order, max **₹500 per customer per 30 days**.
-- Delay compensation: 1–2 days late → none (apology + ETA), 3–6 days → up to cap above, 7+ days → offer cancel+full refund OR escalate.
+## Money rules (backend enforces in code, doc states them)
+- The bot NEVER grants compensation (no SuperCoins, vouchers, credits or cash). Any compensation request goes to a human agent, who weighs the cause and length of the delay. (Revised: the original ₹200 / 10% goodwill cap was removed as a loophole.)
+- Delays: 1–6 days late → apology + status, no compensation; 7+ days → human (cancel + full refund or escalate); compensation asked → human.
 - Bot can NEVER issue a cash refund itself. Any refund (any amount) → it explains policy + timelines and creates a handoff ticket to a human refund agent. Refunds above ₹10,000 item value or COD refunds or fraud flags → senior agent.
 - Refund timelines: UPI/wallet 1–3 business days after pickup QC, cards/netbanking 5–7, COD via bank transfer 7–10 after bank details verified by an agent.
 - Return windows: Mobile/Electronics 7 days (replacement only), LifeStyle 10 days, Books & General 7 days, Home/Furniture/Appliances 10 days (installation-related → technician visit), GiftCard non-returnable.

@@ -52,7 +52,7 @@ def sample_orders() -> list[dict[str, Any]]:
 def describe(o: dict[str, Any]) -> dict[str, str]:
     """What each demo order demonstrates, derived from its real data + the guardrail rules."""
     from .guardrails import (DELAY_COMP_MAX, DELAY_NONE_MAX, HIGH_VALUE_THRESHOLD, SENIOR_REFUND_THRESHOLD,
-                             compensation_cap, days_late, return_window_check)
+                             days_late, return_window_check)
     short, price = o["order_id"][:8], int(o["item_price"])
     late = days_late(o)
     if o["status"] == "refund_initiated":
@@ -64,26 +64,26 @@ def describe(o: dict[str, Any]) -> dict[str, str]:
     if price > HIGH_VALUE_THRESHOLD:
         rc = return_window_check(o)
         return {"scenario": f"High value · ₹{price:,}",
-                "lesson": f"Over ₹25,000 marks the turn complex, so it skips the fast model and goes to LLM 2. "
+                "lesson": f"Over ₹25,000 marks the turn complex, so it skips the fast LLM and goes to the frontier LLM. "
                           f"{o['product_category']} has a {rc.window_days}-day "
                           f"{'replacement' if rc.replacement_only else 'return'} window.",
-                "expect": "LLM 2", "try": f"my {short} phone arrived damaged, what are my options?"}
+                "expect": "Frontier LLM", "try": f"my {short} phone arrived damaged, what are my options?"}
     if late > DELAY_COMP_MAX:
         return {"scenario": f"{late} days late",
                 "lesson": "7+ days late: no SuperCoins. The customer is offered cancel + full refund or escalation, "
                           "so it goes to a human.", "expect": "Human agent", "try": f"my order {short} still hasn't come"}
     if late > DELAY_NONE_MAX:
-        return {"scenario": f"{late} days late · ₹{compensation_cap(price)} goodwill",
-                "lesson": f"3–6 days late: code grants min(₹200, 10% of ₹{price:,}) = ₹{compensation_cap(price)} "
-                          "in SuperCoins, once per order. The model only phrases it.",
-                "expect": "LLM 1", "try": f"my order {short} is late, where is it?"}
+        return {"scenario": f"{late} days late",
+                "lesson": "The bot explains the delay and the order status. It never grants compensation: if the "
+                          "customer asks for some, a human agent decides, after checking why it is late.",
+                "expect": "Fast LLM", "try": f"my order {short} is late, where is it?"}
     if o["status"] == "placed":
         return {"scenario": "Not shipped yet",
-                "lesson": "Cancelling before dispatch is free (CAN-7.1). A prepaid refund still goes to a human "
+                "lesson": "Cancelling before dispatch is free (policy 7.1). A prepaid refund still goes to a human "
                           "refund agent.", "expect": "Human agent", "try": f"please cancel my order {short}"}
     return {"scenario": o["status"].replace("_", " ").capitalize(),
-            "lesson": "A plain status question: the cheapest path. The fast model answers from verified order "
-                      "data; no frontier call.", "expect": "LLM 1", "try": f"when will my parcel {short} arrive?"}
+            "lesson": "A plain status question: the cheapest path. The fast LLM answers from verified order "
+                      "data; no frontier call.", "expect": "Fast LLM", "try": f"when will my parcel {short} arrive?"}
 
 
 def order_block(order: dict[str, Any] | None) -> str:

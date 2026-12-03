@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261203b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -47,13 +47,13 @@
       </div>
 
       <div class="topbar-actions">
-        <a class="btn btn-quiet" href="architecture.html">
+        <a class="btn btn-quiet btn-icon-sm" href="architecture.html" aria-label="How it works">
           <svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>
-          <span class="btn-label-long">How it works</span><span class="btn-label-short">How</span>
+          <span class="btn-label-long">How it works</span>
         </a>
-        <button type="button" class="btn btn-quiet" id="deck-btn">
+        <button type="button" class="btn btn-quiet btn-icon-sm" id="deck-btn" aria-label="Architecture deck">
           <svg class="icon" aria-hidden="true"><use href="#i-slides"/></svg>
-          <span class="btn-label-long">Architecture deck</span><span class="btn-label-short">Deck</span>
+          <span class="btn-label-long">Architecture deck</span>
         </button>
         <button type="button" class="btn btn-outline" id="new-chat-btn">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
@@ -61,6 +61,17 @@
         </button>
       </div>
     </header>
+
+    <div class="demo-float" id="demo-float" hidden>
+      <button type="button" class="btn btn-outline" id="demo-btn" aria-haspopup="true" aria-expanded="false" aria-controls="demo-menu">
+        <svg class="icon" aria-hidden="true"><use href="#i-box"/></svg>
+        <span>Try a demo order</span>
+      </button>
+      <div class="demo-menu" id="demo-menu" role="menu" aria-label="Demo orders" hidden>
+        <p class="demo-menu-head">Each one tests a different rule. <a href="architecture.html#orders">What are these?</a></p>
+        <div class="demo-list" id="demo-list"></div>
+      </div>
+    </div>
 
     <main class="chat" id="chat">
       <div class="chat-inner">
@@ -87,14 +98,10 @@
 
     <div class="dock">
       <div class="dock-inner">
-        <div class="orders" id="orders" hidden>
-          <span class="orders-label" id="orders-label">Demo orders <a href="architecture.html#orders" class="orders-help">what are these?</a></span>
-          <div class="orders-list" id="orders-list" role="group" aria-labelledby="orders-label"></div>
-        </div>
 
         <form class="composer" id="composer" novalidate>
           <label for="input" class="sr-only">Message Ship-Assist</label>
-          <textarea id="input" rows="1" placeholder="Describe the issue, include your order ID if you have it" autocomplete="off" enterkeyhint="send" maxlength="2000"></textarea>
+          <textarea id="input" rows="1" placeholder="Describe the issue, include order ID" autocomplete="off" enterkeyhint="send" maxlength="2000"></textarea>
           <button type="submit" class="send" id="send" aria-label="Send message" disabled>
             <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
           </button>
@@ -104,7 +111,7 @@
     </div>
 
     <footer class="about">
-      <p>Ship-Assist is an AI assistant and can make mistakes; it never issues refunds itself. Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal<span class="sr-only"> (opens in a new tab)</span></a>.<span class="mock-flag" id="mock-flag" hidden> Demo data: mock mode.</span></p>
+      <p>Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal</a><span class="mock-flag" id="mock-flag" hidden> · demo data (mock mode)</span></p>
     </footer>
   </div>
 
@@ -125,6 +132,6 @@
     <iframe id="deck-frame" title="Ship-Assist architecture deck" loading="lazy"></iframe>
   </dialog>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=20261203b" defer></script>
 </body>
 </html>

@@ -65,6 +65,8 @@ HARD RULES
 4. Never ask for OTP, CVV, PIN, passwords or full card numbers. The customer is already verified.
 5. Warm, concise, plain language (max ~120 words). Use 1 short apology at most. {first_turn}
 6. HISTORICAL SIGNAL is not policy; use it only to pick tone.
+7. You only explain. Never say you did something ("I've raised a trace", "I've escalated", "I've booked a
+   pickup", "I'll contact the courier"): the system takes actions, and a person follows up when needed.
 
 Return ONLY JSON: {{"reply": str, "cited_ids": [str], "self_confidence": float 0-1,
 "needs_human": bool, "reason": str}}
@@ -113,8 +115,6 @@ def offline_draft(which: str, *, hits: list[Hit], decision: GuardrailDecision, o
         lines.append(s + ".")
         if decision.days_late:
             lines.append(f"It is {decision.days_late} day(s) past the promised date, and I'm sorry for the wait.")
-    if decision.compensation:
-        lines.append(f"As goodwill I've added ₹{decision.compensation['amount']} in SuperCoins to your account [CMP-6.1].")
     top = next((h for h in hits if not h.forced), hits[0] if hits else None)
     cited: list[str] = []
     if top:
@@ -131,46 +131,48 @@ def offline_draft(which: str, *, hits: list[Hit], decision: GuardrailDecision, o
 
 
 # ------------------------------------------------------------------ human handoff
-def _sla() -> str:
+def _sla(ticket: str) -> str:
     ist = datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
-    if 9 <= ist.hour < 21:
-        return "An agent will join this chat in about 2 minutes (business hours 9am-9pm IST)."
-    return "Our team is offline right now (9am-9pm IST); you'll get a reply on this ticket within 12 hours."
+    when = "in about 2 minutes" if 9 <= ist.hour < 21 else "within 12 hours (we're back at 9am IST)"
+    return f"A support agent will reply here {when}. Ticket **{ticket}**."
 
 
 def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, first_turn: bool) -> tuple[str, list[str]]:
+    """One reason, the ticket, what happens next. Short on purpose: the UI already marks it as a handoff."""
     reasons = " ".join(decision.human_reasons)
     cites = ["ESC-11.4"]
-    lines = ["Hi, I'm Ship-Assist, Shopzilla's AI support assistant."] if first_turn else []
+    intro = "I'm Ship-Assist, an AI assistant. " if first_turn else ""
     if low_conf and not decision.requires_human:
-        lines.append("I want to make sure you get the right answer, so I'm connecting you with our team [BOT-12.2].")
-        cites.append("BOT-12.2")
+        why, c = "I'm not sure enough to answer this myself, so I've passed it to our team [BOT-12.2].", "BOT-12.2"
     elif "7+ days" in reasons:
-        lines.append("Your order is more than a week late. You can cancel it for a full refund (processed by our "
-                     "refund team) or we can escalate it to the courier team [CMP-6.3].")
-        cites.append("CMP-6.3")
+        why, c = ("This order is more than a week late. An agent can cancel it with a full refund or chase the "
+                  "courier for you [CMP-6.3]."), "CMP-6.3"
+    elif "compensation" in reasons:
+        why, c = ("Compensation is decided by a person, who checks why the order was late and by how much "
+                  "[CMP-6.1]."), "CMP-6.1"
     elif "refund" in reasons:
-        lines.append("Refunds are always processed by our refund team, never by me, so I've passed your request "
-                     "on with your order details [REF-5.1].")
-        cites.append("REF-5.1")
-    elif "legal" in reasons or "fraud" in reasons or "safety" in reasons or "harassment" in reasons:
-        lines.append("This needs a specialist from our team, so I've escalated it as a priority [ESC-11.2].")
-        cites.append("ESC-11.2")
+        why, c = "Refunds are handled by our refund team, so I've passed yours on with your order details [REF-5.1].", "REF-5.1"
+    elif any(k in reasons for k in ("legal", "fraud", "safety", "harassment")):
+        why, c = "This needs a specialist, so I've escalated it as a priority [ESC-11.2].", "ESC-11.2"
     elif "asked for a human" in reasons:
-        lines.append("Of course, I'm connecting you with a member of our support team [ESC-11.5].")
-        cites.append("ESC-11.5")
+        why, c = "Sure, I've asked a person to take over [ESC-11.5].", "ESC-11.5"
     else:
-        lines.append("I've passed this to our support team so they can sort it out properly [ESC-11.4].")
-    lines.append(f"Your ticket is **{ticket}**.")
-    if decision.compensation:
-        lines.append(f"I've also added ₹{decision.compensation['amount']} in SuperCoins as goodwill [CMP-6.1].")
-        cites.append("CMP-6.1")
-    facts = [f for f in decision.facts if f.startswith("Refund timeline")]
-    steps = facts + decision.next_steps
-    if steps:
-        lines.append("What happens next:\n" + "\n".join(f"- {s}" for s in steps[:3]))
-    lines.append(_sla())
+        why, c = "I've passed this to our support team [ESC-11.4].", "ESC-11.4"
+    cites.append(c)
+    lines = [intro + why]
+    nxt = [f for f in decision.facts if f.startswith("Refund timeline")] + decision.next_steps
+    if nxt:
+        lines.append(nxt[0].rstrip(".") + ".")
+    lines.append(_sla(ticket))
     return "\n".join(lines), cites
+
+
+_CH_RE = re.compile(r"\b[A-Z]{2,5}-(\d{1,2}\.\d{1,2})\b")
+
+
+def chapters(text: str) -> str:
+    """Customer-facing citations use chapter numbers only: [REF-5.1] -> [5.1], (CMP-6.1) -> (6.1)."""
+    return _CH_RE.sub(r"\1", text)
 
 
 # ------------------------------------------------------------------ helpers
@@ -229,7 +231,7 @@ STATS: dict[str, Any] = {"turns": 0, "by_route": {}, "used": 0, "frontier": 0, "
 
 
 async def handle(session_id: str, message: str, *, explore: bool = False) -> dict[str, Any]:
-    """explore=True: a what-if run from the architecture page; nothing is committed to the goodwill ledger
+    """explore=True: a what-if run from the architecture page; nothing is committed to the session ledger
     and the semantic cache is bypassed so the real route is always shown."""
     t_start = time.perf_counter()
     tr = Trace()
@@ -242,6 +244,10 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
     def finish(reply: str, route: str, model: str, intent: dict[str, Any], confidence: float,
                citations: list[dict[str, Any]], escalated: bool = False, ticket: str | None = None,
                comp: dict[str, Any] | None = None, summarised_now: bool = False) -> dict[str, Any]:
+        reply = chapters(reply)
+        citations = [{**c, "id": chapters(c["id"])} for c in citations]
+        if route == "human":
+            model = "support agent"
         s.messages.append({"role": "assistant", "content": reply})
         tokens = token_report(list(calls), _naive_baseline(s, reply))
         STATS["turns"] += 1
@@ -313,7 +319,6 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
     decision = decide(group=group or "", label=res.label, text=redacted, order=order, signals=res.signals,
                       commit=not explore)
     tr.add("guardrail_engine", f"{decision.level} · {decision.action}"
-           + (f" · goodwill ₹{decision.compensation['amount']}" if decision.compensation else "")
            + (f" · human: {'; '.join(decision.human_reasons)}" if decision.requires_human else ""))
     comp = decision.compensation
 
