@@ -8,6 +8,7 @@ so the retrieval term in the confidence blend actually carries signal.
 from __future__ import annotations
 
 import hashlib
+import os
 import math
 import pickle
 import re
@@ -136,6 +137,8 @@ class Embedder:
         self.model = None
         self.vec = None
         try:
+            if os.getenv("EMBEDDINGS", "auto").lower() == "tfidf":   # serverless: no torch in the bundle
+                raise ImportError("embeddings disabled")
             from sentence_transformers import SentenceTransformer  # heavy import
             self.model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device="cpu")
             self.kind = "minilm"
@@ -145,7 +148,7 @@ class Embedder:
     def fit(self, texts: list[str]) -> None:
         if self.model is None:
             from sklearn.feature_extraction.text import TfidfVectorizer
-            self.vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, min_df=1).fit(texts)
+            self.vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, min_df=1).fit(texts)
 
     def encode(self, texts: list[str]) -> np.ndarray:
         if self.model is not None:
@@ -157,7 +160,7 @@ class Embedder:
 
     # map raw cosine to a fixed 0..1 relevance scale (different per backend)
     def calibrate(self, cos: float) -> float:
-        lo, hi = (0.15, 0.60) if self.kind == "minilm" else (0.05, 0.35)
+        lo, hi = (0.15, 0.60) if self.kind == "minilm" else (0.10, 0.28)   # char-n-gram TF-IDF range, measured
         return float(min(1.0, max(0.0, (cos - lo) / (hi - lo))))
 
 
