@@ -143,6 +143,8 @@
     try {
       const h = await api("/api/health");
       document.querySelectorAll("[data-model]").forEach((el) => { el.textContent = h[el.dataset.model] || ""; });
+      const note = document.getElementById("retriever-note");
+      if (note && h.retriever === "tfidf") note.textContent = "On this deployment retrieval and intent run on the TF-IDF fallback: the MiniLM embedding model is left out of the serverless bundle to keep it small.";
     } catch (_) { /* leave model names blank */ }
     let orders = [];
     try { orders = await api("/api/orders/sample"); } catch (_) { orders = []; }
