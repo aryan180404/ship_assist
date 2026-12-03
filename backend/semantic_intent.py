@@ -57,6 +57,11 @@ def knn_distribution(text: str, temperature: float = 0.012) -> dict[str, float]:
 
 
 def blend(top: list[tuple[str, float]], text: str, w_knn: float = 0.5) -> list[tuple[str, float]]:
+    emb = get_index().emb
+    if emb is None or emb.kind != "minilm":
+        # TF-IDF fallback (e.g. on Vercel without torch): a kNN vote over the same sparse features adds
+        # nothing the lexical classifier hasn't seen, so keep its distribution as-is.
+        return top
     knn = knn_distribution(text)
     lex = dict(top)
     labs = set(knn) | set(lex)

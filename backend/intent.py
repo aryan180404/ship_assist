@@ -50,10 +50,12 @@ class IntentClassifier:
 
     def train(self, rows: list[dict[str, str]] | None = None, cache: bool = True) -> "IntentClassifier":
         rows = rows if rows is not None else load_training()
-        digest = hashlib.sha1(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:12]
-        if cache and MODEL_PATH.exists():
+        import sklearn  # a pickle from another sklearn version must be retrained, not loaded
+        digest = hashlib.sha1((json.dumps(rows, sort_keys=True) + sklearn.__version__).encode()).hexdigest()[:12]
+        path = MODEL_PATH.with_name(f"intent_clf_{digest}.pkl")   # key in the name: stale pickles are never opened
+        if cache and path.exists():
             try:
-                blob = pickle.loads(MODEL_PATH.read_bytes())
+                blob = pickle.loads(path.read_bytes())
                 if blob.get("digest") == digest:
                     self.pipe = blob["pipe"]
                     return self
@@ -62,7 +64,7 @@ class IntentClassifier:
         self.pipe = build_pipeline()
         self.pipe.fit([_norm(r["text"]) for r in rows], [r["label"] for r in rows])
         if cache:
-            MODEL_PATH.write_bytes(pickle.dumps({"digest": digest, "pipe": self.pipe}))
+            path.write_bytes(pickle.dumps({"digest": digest, "pipe": self.pipe}))
         return self
 
     def predict_proba(self, text: str) -> list[tuple[str, float]]:

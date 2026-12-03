@@ -14,6 +14,20 @@ except ImportError:  # pragma: no cover
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 CACHE_DIR = DATA_DIR / ".cache"
+
+
+def _writable_cache(preferred: Path) -> Path:
+    """Serverless hosts (Vercel) mount the code read-only; /tmp is the only writable place."""
+    for d in (preferred, Path(os.getenv("TMPDIR", "/tmp")) / "ship-assist-cache"):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            probe = d / ".w"
+            probe.write_text("ok")
+            probe.unlink()
+            return d
+        except OSError:
+            continue
+    return preferred
 FRONTEND_DIR = ROOT / "frontend"
 DECK_DIR = ROOT / "deck"
 
@@ -62,4 +76,4 @@ class Settings:
 
 
 settings = Settings()
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_DIR = _writable_cache(CACHE_DIR)

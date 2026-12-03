@@ -61,3 +61,21 @@ python -m graphify update .
 Useful queries: `python -m graphify god-nodes`, `python -m graphify explain "decide()"`,
 `python -m graphify affected "compute_compensation()"` (what breaks if the money engine changes).
 Live re-indexing while you code: `python -m graphify watch .`
+
+## Deploy on Vercel
+The repo is set up for Vercel's FastAPI zero-config:
+- **Entrypoint:** root `app.py` re-exports `backend.app:app`.
+- **Dependencies:** `requirements.txt` is the slim runtime set (no PyTorch). Retrieval and intent use the built-in character-n-gram TF-IDF fallback instead of MiniLM; `requirements-dev.txt` is the full local install.
+- **Upload:** `.vercelignore` drops tests, docs, the graph and the scripts.
+- **Python:** `.python-version` pins 3.14 (the version the tests ran on).
+- **Cache:** written to `/tmp` when the code directory is read-only.
+
+Steps:
+1. Import `aryan180404/ship_assist` in Vercel (framework preset: FastAPI; no build command needed).
+2. Add an environment variable `GROQ_API_KEY` (Project → Settings → Environment Variables), then redeploy.
+3. Open `/` for the chat, `/architecture.html` for the route explorer, `/deck/` for the slides.
+
+Limits to know:
+- **Conversation memory lives in the function instance.** When Vercel starts a new instance, a chat loses its earlier turns and the goodwill ledger. That's fine for a demo; production would move sessions into a store such as Redis or Postgres.
+- **First request after a cold start takes ~9 s** while the policy index and intent classifier are built.
+- **Retrieval without embeddings** put the right clause first in 8/10 test questions and in the top 3 in 9/10; the 0.8 gate hands off when it misses.

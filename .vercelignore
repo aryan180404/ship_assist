@@ -1,0 +1,9 @@
+graphify-out/
+tests/
+docs/
+scripts/
+.impeccable/
+data/.cache/
+**/__pycache__/
+.env
+requirements-dev.txt

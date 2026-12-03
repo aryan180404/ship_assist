@@ -1,0 +1,6 @@
+# Full local install: adds MiniLM embeddings (better retrieval + semantic intent) and
+# pandas for scripts/build_data.py.
+-r requirements.txt
+uvicorn>=0.29
+pandas>=2.2
+sentence-transformers>=3.0
