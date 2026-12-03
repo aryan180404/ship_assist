@@ -209,6 +209,7 @@ class GuardrailDecision:
     allowed_amounts: set[int] = field(default_factory=set)
     days_late: int | None = None
     return_check: dict[str, Any] | None = None
+    auto_action: dict[str, Any] | None = None   # done by the order system this turn (code, not a model)
 
     def to_prompt(self) -> str:
         lines = [f"level={self.level}; action={self.action}; requires_human={self.requires_human}"
@@ -230,6 +231,7 @@ class GuardrailDecision:
         return d
 
 
+CANCEL_WORDS = re.compile(r"\b(cancel\w*|don't want (it|this)|do not want (it|this)|not needed)\b", re.I)
 REFUND_WORDS = re.compile(r"\b(refund|money back|paisa wapas|paise wapas|return (my|the) money|reimburse)", re.I)
 REFUND_INFO = re.compile(r"\b(how (long|many days|much time)|when (will|do|does|would)|timeline|how does|"
                          r"how do refunds|which (account|method)|kitne din|kab tak|policy)\b", re.I)
@@ -295,82 +297,100 @@ def decide(*, group: str, label: str, text: str, order: dict[str, Any] | None,
     if "human_request" in sig:
         human("customer asked for a human agent")
 
-    # --- refunds: never executed by the bot
-    refund_ask = group == "REF" or bool(REFUND_WORDS.search(text))
-    # A question ABOUT refunds (timelines, status, method) is L0 info the bot may answer (REF-5.2/5.3);
-    # only a request to GET a refund (or a complaint that one is overdue) goes to a human refund agent.
+    cancel_ask = group == "CAN" or bool(CANCEL_WORDS.search(text))
+    refund_ask = (group == "REF" or bool(REFUND_WORDS.search(text))) and not cancel_ask
+    mode = order.get("payment_mode") if order else None
+    timeline = REFUND_TIMELINES.get(mode or "", "5-7 business days after pickup QC")
+
+    def act(kind: str, **info: Any) -> None:
+        d.auto_action = {"kind": kind, **info}
+        d.action, d.level = kind, "L1"
+
+    # --- refunds: the bot never moves money by hand, but it can start the return or cancellation that
+    # makes the order system refund the original payment method automatically (REF-5.1).
     refund_info = refund_ask and bool(REFUND_INFO.search(text)) and not REFUND_REQUEST.search(text)
     if refund_info:
-        mode = order.get("payment_mode") if order else None
-        d.facts.append(f"Refund timeline for {mode}: {REFUND_TIMELINES.get(mode, '5-7 business days after pickup QC')}"
-                       if mode else "Refund timelines: UPI/wallet 1-3 business days after pickup QC; cards/netbanking "
-                                    "5-7; COD 7-10 by bank transfer after bank details are verified by an agent")
-        d.facts.append("Informational refund question: explain the timeline; do not promise or start a refund")
+        d.facts.append(f"Refund timeline for {mode}: {timeline}" if mode else
+                       "Refund timelines: UPI/wallet 1-3 business days after pickup QC; cards/netbanking 5-7; "
+                       "COD 7-10 by bank transfer after bank details are verified by an agent")
         d.action = "refund_info"
-        refund_ask = False
-    if refund_ask:
-        price = int(order.get("item_price", 0)) if order else 0
-        cod = bool(order and order.get("payment_mode") == "COD")
-        second = bool(order and ledger.refund_count(order["order_id"]) >= 1)
-        senior = (price > SENIOR_REFUND_THRESHOLD or cod or bool(order and order.get("fraud_flag"))
-                  or "fraud" in sig or "legal_threat" in sig or second)
-        human("refund requested - refunds are executed only by a human refund agent", senior=senior)
-        d.action = "refund_handoff"
-        mode = order.get("payment_mode") if order else None
-        if mode:
-            d.facts.append(f"Refund timeline for {mode}: {REFUND_TIMELINES.get(mode, '5-7 business days after pickup QC')}")
-        else:
-            d.facts.append("Refund timelines: UPI/wallet 1-3 business days after pickup QC; cards/netbanking 5-7; "
-                           "COD 7-10 by bank transfer after bank details are verified by an agent")
-        if senior:
-            d.facts.append("Routed to a senior refund agent (specialist review) - do not reveal the internal reason")
+    elif refund_ask and order:
+        st = order["status"]
+        overdue = bool(re.search(r"(not (received|got|credited)|still (not|haven't|hasn't)|overdue|haven't (got|received))", text, re.I))
+        second = ledger.refund_count(order["order_id"]) >= 1
+        if order.get("fraud_flag") or "fraud" in sig or "legal_threat" in sig:
+            human("refund on a flagged order or with a legal complaint - senior review", senior=True)
+        elif mode == "COD" and st in {"refund_initiated", "delivered", "return_pickup_scheduled"}:
+            human("COD refund - an agent must verify bank details", senior=True)
+        elif st == "refund_initiated":
+            if overdue:
+                human("refund reported overdue - refund agent checks with the payment provider")
+            else:
+                d.facts.append(f"Refund already initiated; timeline for {mode}: {timeline}")
+                d.action = "refund_status"
+        elif second:
+            human("second refund on the same order - senior review", senior=True)
+        elif st == "placed":
+            act("cancel_order", refund=mode != "COD", timeline=timeline)
+        elif st == "delayed" and (d.days_late or 0) > DELAY_COMP_MAX:
+            act("cancel_order", refund=mode != "COD", timeline=timeline, reason="late")
+        elif st in {"shipped", "out_for_delivery", "delayed"}:
+            d.facts.append("Not delivered yet: the customer can refuse delivery, or return it after delivery within the window")
+            d.action = "explain_refuse_or_return"
+        elif st == "delivered":
+            rc = return_window_check(order, today)
+            d.return_check = asdict(rc)
+            if rc.eligible:
+                act("book_pickup", replacement=rc.replacement_only, timeline=timeline, window=rc.window_days)
+            else:
+                d.facts.append(f"Outside the {rc.window_days}-day return window: warranty or service centre options apply (RET-4.8)")
+                d.action = "explain_outside_window"
+        if d.auto_action and commit:
+            ledger.record_refund_ticket(order["order_id"])
 
-    # --- delays: the assistant explains status and policy; it never grants compensation.
-    # Whether a delay deserves compensation depends on why it happened and how late it is, which
-    # only a human agent can judge, so ANY compensation request goes to a person.
+    # --- cancellations
+    if cancel_ask and order and not d.auto_action and not d.requires_human and label != "Seller Cancelled Order":
+        st = order["status"]
+        if st == "placed":
+            act("cancel_order", refund=mode != "COD", timeline=timeline)
+        elif st == "delayed" and (d.days_late or 0) > DELAY_COMP_MAX:
+            act("cancel_order", refund=mode != "COD", timeline=timeline, reason="late")
+        elif st in {"shipped", "out_for_delivery", "delayed"}:
+            d.facts.append("Already shipped: it can't be cancelled now; the customer can refuse delivery or return it after delivery")
+            d.action = "explain_refuse_or_return"
+        elif st in {"cancelled", "refund_initiated"}:
+            d.facts.append(f"Order is already {st.replace('_', ' ')}")
+
+    # --- delays: status and options, never compensation (CMP-6.1)
     comp_ask = bool(COMP_ASK.search(text)) and not refund_ask
-    if order and d.days_late and group in {"ORD", "CAN"} and not refund_ask:
+    if order and d.days_late and group in {"ORD", "CAN"} and not d.auto_action:
         d.facts.append(f"{d.days_late} day(s) past the promised date")
         if d.days_late > DELAY_COMP_MAX:
-            d.action = "offer_cancel_refund_or_escalate"
-            d.next_steps.append("Cancel with a full refund (done by our refund team) or escalate to the courier team")
-            human("delivery 7+ days late - cancel+refund or escalation needed")
+            d.action = "offer_cancel"
+            d.next_steps.append("Reply 'cancel' and I'll cancel it now with a full refund to your original payment method")
         else:
             d.action = "apologise_with_status"
     if comp_ask:
         human("compensation requested - only a human agent decides, after checking the cause and length of the delay")
         d.action = "compensation_handoff"
 
-    # --- returns
-    if order and group == "RET":
+    # --- returns / damaged / wrong / missing: book the pickup when eligible
+    if order and group == "RET" and not d.auto_action and not d.requires_human:
         rc = return_window_check(order, today)
         d.return_check = asdict(rc)
-        if rc.window_days == 0:
-            d.facts.append(f"{order['product_category']}: {rc.note}")
-        elif rc.days_since_delivery is None:
+        if rc.days_since_delivery is None:
             d.facts.append(rc.note)
+            d.action = "explain_refuse_or_return"
+        elif rc.eligible:
+            act("book_pickup", replacement=rc.replacement_only, timeline=timeline, window=rc.window_days)
         else:
-            d.facts.append(
-                f"Return window for {order['product_category']}: {rc.window_days} days"
-                f"{' (' + rc.note + ')' if rc.note else ''}; delivered {rc.days_since_delivery} day(s) ago -> "
-                f"{'ELIGIBLE' if rc.eligible else 'OUTSIDE window'}")
-            if rc.eligible:
-                d.action = "replacement_request" if rc.replacement_only else "return_request"
-                d.level = "L1"
-                d.next_steps.append("Reverse pickup within 2 business days; item must pass doorstep QC")
-        if order.get("item_price", 0) > HIGH_VALUE_THRESHOLD and label in {"Damaged", "Wrong", "Missing", "Product related Issues"}:
-            d.facts.append("High-value item (> ₹25,000): a specialist reviews the damage/missing report")
+            d.facts.append(f"Outside the {rc.window_days}-day return window ({order['product_category']}): "
+                           "warranty or service centre options apply (RET-4.8)")
+            d.action = "explain_outside_window"
 
-    # --- cancellation
-    if order and group == "CAN" and label != "Seller Cancelled Order":
-        st = order["status"]
-        if st == "placed":
-            d.action = "cancel_before_ship"
-            d.level = "L1"
-            if order.get("payment_mode") != "COD":
-                human("prepaid cancellation - refund to source is processed by a human refund agent")
-        elif st in {"shipped", "out_for_delivery", "delayed"}:
-            d.facts.append("Order already shipped: customer may refuse delivery or return within the window")
+    # an action is never taken while a person is needed for something else in the same message
+    if d.requires_human:
+        d.auto_action = None
 
     if d.requires_human:
         d.level = "L3"

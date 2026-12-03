@@ -11,7 +11,7 @@
 | 3 | Order lookup tool | `orders.py` | UUID or ≥8-hex prefix → `data/orders.json`; sticky per session; injected as VERIFIED ORDER DATA (logged-in session ⇒ verified per FRD-10.2) |
 | 4 | Intent | `intent.py` + `semantic_intent.py` | TF-IDF+LogReg ⊕ MiniLM kNN (50/50) over ~60 dataset sub-categories → if < 0.8, hierarchical backoff to policy group when sibling mass ≥ 0.8 → else Summary LLM zero-shot → else `unclear` |
 | 5 | Complexity signals | `intent.complexity` | multi-intent, anger, legal, fraud, safety, harassment, human request, sensitive data, value > ₹25k, repeat contact, CSAT-mined risk prior, long message |
-| 6 | Guardrail engine | `guardrails.decide` | runs **once per turn**; never grants compensation (any request or a 7+ day delay → human); refunds → human (senior > ₹10k, COD, fraud, repeat refund, legal); return windows; L0–L3 |
+| 6 | Guardrail engine + order system | `guardrails.decide`, `orders.apply_action` | runs **once per turn**; does routine actions itself (cancel unshipped / 7+ day late orders, book return or replacement pickups, refund status), confirmed by code with 0 tokens; never grants compensation; a person for compensation, COD/overdue/repeat refunds, fraud, legal, safety |
 | 7 | Policy RAG | `rag.py` | clause chunks from `guidelines.md`; BM25 + MiniLM → RRF(k=60) → ×1.25 intent-group boost → pinned guardrail clauses; fixed-scale relevance (calibrated cosine + saturating BM25) |
 | 8 | Memory | `memory.py` | > 6 messages: Summary LLM folds aged-out turns into a structured summary incrementally; model sees summary + last 2 messages |
 | 9 | Semantic cache | `pipeline._CACHE` | generic questions only (no order), same intent, cos > 0.95 |

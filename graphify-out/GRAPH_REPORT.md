@@ -1,17 +1,17 @@
-# Graph Report - shipping-support-ai  (2026-12-03)
+# Graph Report - shipping-support-ai  (2026-12-04)
 
 ## Corpus Check
-- 29 files · ~86,120 words
+- 29 files · ~82,769 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 3, .css 2, .example 1)
 
 ## Summary
-- 416 nodes · 807 edges · 28 communities (27 shown, 1 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 27 edges (avg confidence: 0.89)
+- 428 nodes · 834 edges · 28 communities (27 shown, 1 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d3c31f83`
+- Built from commit: `87d9bbb3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -41,15 +41,15 @@
 - arch.js
 - 1. Company Overview, Values and Service Levels
 - 7. Cancellation
-- 13. Promise Matrix
+- 2. Tone and Common Language
 - Ship-Assist — Shopzilla shipping support AI
 
 ## God Nodes (most connected - your core abstractions)
-1. `handle()` - 37 edges
-2. `Shopzilla Customer Support Guidelines (Ship-Assist edition)` - 16 edges
-3. `decide()` - 15 edges
+1. `handle()` - 41 edges
+2. `decide()` - 18 edges
+3. `Shopzilla Customer Support Guidelines (Ship-Assist edition)` - 16 edges
 4. `get_index()` - 14 edges
-5. `GuardrailDecision` - 12 edges
+5. `GuardrailDecision` - 13 edges
 6. `CompensationLedger` - 10 edges
 7. `validate_output()` - 10 edges
 8. `generate()` - 10 edges
@@ -59,13 +59,13 @@
 ## Surprising Connections (you probably didn't know these)
 - `Request lifecycle (`backend/pipeline.py`)` --references--> `decide()`  [INFERRED]
   docs/ARCHITECTURE.md → backend/guardrails.py
-- `Request lifecycle (`backend/pipeline.py`)` --references--> `validate_output()`  [INFERRED]
-  docs/ARCHITECTURE.md → backend/guardrails.py
 - `Request lifecycle (`backend/pipeline.py`)` --references--> `complexity()`  [INFERRED]
   docs/ARCHITECTURE.md → backend/intent.py
 - `Request lifecycle (`backend/pipeline.py`)` --references--> `redact_pii()`  [INFERRED]
   docs/ARCHITECTURE.md → backend/guardrails.py
 - `Request lifecycle (`backend/pipeline.py`)` --references--> `detect_injection()`  [INFERRED]
+  docs/ARCHITECTURE.md → backend/guardrails.py
+- `Request lifecycle (`backend/pipeline.py`)` --references--> `validate_output()`  [INFERRED]
   docs/ARCHITECTURE.md → backend/guardrails.py
 
 ## Import Cycles
@@ -74,16 +74,16 @@
 ## Communities (28 total, 1 thin omitted)
 
 ### Community 0 - "config.py"
-Cohesion: 0.18
+Cohesion: 0.16
 Nodes (3): _f(), Settings, _writable_cache()
 
 ### Community 1 - "rag.py"
-Cohesion: 0.09
-Nodes (13): Score, score(), load_training(), BM25, Chunk, Embedder, get_index(), load_chunks() (+5 more)
+Cohesion: 0.10
+Nodes (12): Score, score(), BM25, Chunk, Embedder, get_index(), load_chunks(), PolicyIndex (+4 more)
 
 ### Community 2 - "intent.py"
 Cohesion: 0.13
-Nodes (11): compensation_cap(), extract_amounts(), apply_llm_label(), build_pipeline(), classify(), complexity(), get_classifier(), IntentClassifier (+3 more)
+Nodes (11): compensation_cap(), extract_amounts(), apply_llm_label(), build_pipeline(), classify(), complexity(), IntentClassifier, IntentResult (+3 more)
 
 ### Community 3 - "build_data.py"
 Cohesion: 0.13
@@ -94,16 +94,16 @@ Cohesion: 0.14
 Nodes (23): addBot(), addError(), addUser(), autosize(), closeDemo(), escapeHtml(), h(), icon() (+15 more)
 
 ### Community 5 - "pipeline.py"
-Cohesion: 0.08
-Nodes (27): GuardrailDecision, validate_output(), call_model(), Draft, est_tokens(), extract_json(), groq_chat(), LLMError (+19 more)
+Cohesion: 0.07
+Nodes (28): call_model(), Draft, est_tokens(), extract_json(), groq_chat(), LLMError, parse_draft(), _post() (+20 more)
 
 ### Community 6 - "run_tests.py"
-Cohesion: 0.11
-Nodes (21): detect_injection(), redact_pii(), context_messages(), get_session(), maybe_summarise(), _offline_summary(), public(), Session (+13 more)
+Cohesion: 0.09
+Nodes (25): detect_injection(), GuardrailDecision, redact_pii(), validate_output(), get_classifier(), get_session(), apply_action(), action_reply() (+17 more)
 
 ### Community 7 - "app.py"
-Cohesion: 0.12
-Nodes (10): chat(), ChatIn, deck_redirect(), health(), lifespan(), orders_sample(), reset(), ResetIn (+2 more)
+Cohesion: 0.13
+Nodes (9): chat(), ChatIn, deck_redirect(), health(), lifespan(), reset(), ResetIn, stats() (+1 more)
 
 ### Community 8 - "Ship-Assist architecture"
 Cohesion: 0.40
@@ -139,11 +139,11 @@ Nodes (6): AI-specific rules, Help levels, Key numbers, Ownership, Promise matri
 
 ### Community 16 - "Shopzilla Customer Support Guidelines (Ship-Assist edition)"
 Cohesion: 0.18
-Nodes (10): 0. How the assistant uses this document, 14. Governance, 2. Tone and Common Language, [POL-0.1] How Ship-Assist uses this document, [POL-14.1] Ownership, annual review and scaling, Shopzilla Customer Support Guidelines (Ship-Assist edition), [TONE-2.1] Voice and tone, [TONE-2.2] Standard phrase bank (+2 more)
+Nodes (10): 0. How the assistant uses this document, 13. Promise Matrix, 14. Governance, [POL-0.1] How Ship-Assist uses this document, [POL-14.1] Ownership, annual review and scaling, [PRM-13.1] Promises the assistant may make on its own, [PRM-13.2] Promises that need human approval, [PRM-13.3] Promises nobody may make (+2 more)
 
 ### Community 17 - "5. Refunds"
 Cohesion: 0.33
-Nodes (6): 5. Refunds, [REF-5.1] The assistant never issues refunds itself, [REF-5.2] Refund timelines by payment method, [REF-5.3] Refund enquiry and refund-related issues, [REF-5.4] Cash-on-Delivery (COD) refund details, [REF-5.5] Refunds routed to a senior agent
+Nodes (6): 5. Refunds, [REF-5.1] How refunds happen: the system, not the assistant, [REF-5.2] Refund timelines by payment method, [REF-5.3] Refund enquiry and refund-related issues, [REF-5.4] Cash-on-Delivery (COD) refund details, [REF-5.5] Refunds routed to a senior agent
 
 ### Community 18 - "9. Account, App and Membership"
 Cohesion: 0.33
@@ -159,11 +159,11 @@ Nodes (5): 10. Fraud, Security and Identity, [FRD-10.1] Information that must ne
 
 ### Community 21 - "guardrails.py"
 Cohesion: 0.09
-Nodes (12): CompensationLedger, days_late(), decide(), _Grant, return_window_check(), ReturnCheck, describe(), find_order() (+4 more)
+Nodes (13): orders_sample(), CompensationLedger, days_late(), decide(), _Grant, return_window_check(), ReturnCheck, describe() (+5 more)
 
 ### Community 22 - "arch.js"
-Cohesion: 0.58
-Nodes (8): api(), drawStages(), init(), refreshStats(), run(), select(), setSamples(), tokenBlock()
+Cohesion: 0.41
+Nodes (11): api(), drawStages(), init(), plainDetail(), refreshStats(), run(), select(), setSamples() (+3 more)
 
 ### Community 23 - "1. Company Overview, Values and Service Levels"
 Cohesion: 0.40
@@ -173,9 +173,9 @@ Nodes (5): 1. Company Overview, Values and Service Levels, [POL-1.1] About Shopz
 Cohesion: 0.40
 Nodes (5): 7. Cancellation, [CAN-7.1] Cancelling before the order ships, [CAN-7.2] Cancelling after the order has shipped, [CAN-7.3] "Not needed": change-of-mind cancellations, [CAN-7.4] Seller-cancelled orders
 
-### Community 25 - "13. Promise Matrix"
+### Community 25 - "2. Tone and Common Language"
 Cohesion: 0.40
-Nodes (5): 13. Promise Matrix, [PRM-13.1] Promises the assistant may make on its own, [PRM-13.2] Promises that need human approval, [PRM-13.3] Promises nobody may make, [PRM-13.4] Stating limits honestly up front
+Nodes (5): 2. Tone and Common Language, [TONE-2.1] Voice and tone, [TONE-2.2] Standard phrase bank, [TONE-2.3] Approved and disallowed language, [TONE-2.4] Handling angry or upset customers
 
 ### Community 26 - "Ship-Assist — Shopzilla shipping support AI"
 Cohesion: 0.33
@@ -187,17 +187,17 @@ Nodes (5): Deploy on Vercel, Pipeline (per message), Run (PowerShell, from this 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Shopzilla Customer Support Guidelines (Ship-Assist edition)` connect `Shopzilla Customer Support Guidelines (Ship-Assist edition)` to `12. AI Assistant Rules`, `3. Orders, Tracking and Delivery`, `4. Returns, Pickup and Replacement`, `11. Escalation and Human Handoff`, `8. Payments, Wallet, Rewards and Offers`, `6. Compensation`, `5. Refunds`, `9. Account, App and Membership`, `10. Fraud, Security and Identity`, `1. Company Overview, Values and Service Levels`, `7. Cancellation`, `13. Promise Matrix`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
+- **Why does `Shopzilla Customer Support Guidelines (Ship-Assist edition)` connect `Shopzilla Customer Support Guidelines (Ship-Assist edition)` to `12. AI Assistant Rules`, `3. Orders, Tracking and Delivery`, `4. Returns, Pickup and Replacement`, `11. Escalation and Human Handoff`, `8. Payments, Wallet, Rewards and Offers`, `6. Compensation`, `5. Refunds`, `9. Account, App and Membership`, `10. Fraud, Security and Identity`, `1. Company Overview, Values and Service Levels`, `7. Cancellation`, `2. Tone and Common Language`?**
+  _High betweenness centrality (0.045) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `handle()` (e.g. with `.add()` and `Request lifecycle (`backend/pipeline.py`)`) actually correct?**
   _`handle()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `rag.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.0931174089068826 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0953058321479374 - nodes in this community are weakly interconnected._
 - **Why does `handle()` connect `run_tests.py` to `rag.py`, `intent.py`, `pipeline.py`, `app.py`, `guardrails.py`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
-- **Are the 2 inferred relationships involving `decide()` (e.g. with `.refund_count()` and `Request lifecycle (`backend/pipeline.py`)`) actually correct?**
-  _`decide()` has 2 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+- **Are the 3 inferred relationships involving `decide()` (e.g. with `.record_refund_ticket()` and `.refund_count()`) actually correct?**
+  _`decide()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `intent.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.13043478260869565 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.12681159420289856 - nodes in this community are weakly interconnected._
 - **Why does `decide()` connect `guardrails.py` to `pipeline.py`, `run_tests.py`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._

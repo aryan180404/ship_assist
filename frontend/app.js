@@ -167,8 +167,10 @@
     llm2: { label: "Frontier LLM", cls: "route-llm2" },
     human: { label: "Human agent", cls: "route-human" },
     rule: { label: "Safety filter", cls: "route-rule" },
+    fallback: { label: "Order details + offer of help", cls: "route-rule" },
+    action: { label: "Done by the order system", cls: "route-llm1" },
   };
-  const routeOf = (r) => (r.model_name === "guardrail" ? ROUTES.rule : ROUTES[r.route]) || { label: humanize(r.route) || "Unknown", cls: "route-llm1" };
+  const routeOf = (r) => (r.model_name === "guardrail" ? ROUTES.rule : r.route === "fallback" && r.model_name !== "order data" ? { label: "No confident answer", cls: "route-rule" } : ROUTES[r.route]) || { label: humanize(r.route) || "Unknown", cls: "route-llm1" };
 
   // What an answer drew on, in plain words, read off the backend trace.
   function referred(r) {
@@ -177,6 +179,7 @@
     if (steps.has("policy_rag")) out.push("Policy RAG");
     if ((steps.get("order_lookup") || "").startsWith("order ")) out.push("Order lookup");
     if (steps.has("guardrail_engine")) out.push("Policy rules");
+    if (steps.has("order_system")) out.push("Order system action");
     if ((r.memory || {}).summarised) out.push("Summary LLM");
     if ((steps.get("intent_llm3_fallback") || "").includes("→")) out.push("Intent helper LLM");
     if (steps.has("semantic_cache")) out.push("Cached answer");
@@ -239,9 +242,6 @@
     const saved = tk && tk.baseline ? Math.max(0, Math.round(100 * (1 - (tk.used || 0) / tk.baseline))) : null;
 
     const summaryBits = [
-      h("span", { class: "route " + route.cls, text: route.label }),
-      meter(r.confidence),
-      saved != null ? h("span", { class: "tag tag-saved", text: saved + "% tokens saved" }) : null,
       h("span", { class: "why-toggle" }, [h("span", { class: "why-label", text: "Why this answer" }), icon("chevron")]),
     ];
 
