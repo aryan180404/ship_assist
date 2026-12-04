@@ -48,7 +48,7 @@ def _f(name: str, default: float) -> float:
 @dataclass
 class Settings:
     # One key for all three models: everything runs on Groq.
-    groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", "").strip())
+    groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", "").strip().strip("\"'").strip())
     llm1_model: str = field(default_factory=lambda: os.getenv("LLM1_MODEL", "openai/gpt-oss-20b"))
     llm3_model: str = field(default_factory=lambda: os.getenv("LLM3_MODEL", "qwen/qwen3.8-27b"))
     # LLM 2 = the largest reasoning model on Groq (configurable)
