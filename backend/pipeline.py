@@ -23,6 +23,7 @@ from .intent import apply_llm_label, classify, mark_unclear
 from .llm import USAGE, Draft, call_model, est_tokens, extract_json, groq_chat, record_usage
 from .memory import Session, context_messages, get_session, maybe_summarise
 from .memory import public as memory_public
+from . import scenarios
 from .orders import apply_action, find_order, order_block
 from .rag import Hit, context_block, get_index
 from .semantic_intent import blend
@@ -63,7 +64,8 @@ HARD RULES
 3. Money: mention only amounts listed under "Allowed ₹ amounts". Never promise refunds, credits or dates that
    the GUARDRAIL DECISION does not authorise. You NEVER issue refunds yourself.
 4. Never ask for OTP, CVV, PIN, passwords or full card numbers. The customer is already verified.
-5. Warm, concise, plain language (max ~120 words). Use 1 short apology at most. {first_turn}
+5. Warm, polite and natural, like a kind support agent (max ~120 words). Use 1 short apology at most. Never say
+   you are unsure or "not confident"; if the context doesn't cover it, say a teammate will help. {first_turn}
 6. HISTORICAL SIGNAL is not policy; use it only to pick tone.
 7. You only explain. Never say you did something ("I've raised a trace", "I've escalated", "I've booked a
    pickup", "I'll contact the courier"): the system takes actions, and a person follows up when needed.
@@ -140,7 +142,7 @@ def _sla(ticket: str) -> str:
     return f"Your ticket ID is **{ticket}**. Our customer care team will contact you here {when}."
 
 
-HELP_LINE = "If you still need help, reply to this message and our customer care team will contact you."
+HELP_LINE = "If there's anything else, just reply here and our customer care team will reach out to you."
 _YES_HELP = re.compile(r"^\s*(yes|yeah|yep|yup|y|ok|okay|please|sure|haan|ha|han|still|i still|need help|help|"
                        r"contact me|call me|connect me)\b|still need help|need (more )?help|not (resolved|solved)", re.I)
 
@@ -170,7 +172,8 @@ def soft_fallback(order: dict | None, decision: GuardrailDecision, first_turn: b
         if decision.action == "offer_cancel":
             line += " Reply \"cancel\" and I'll cancel it now with a full refund."
         return f"{intro}{line}\n{HELP_LINE}"
-    return f"{intro}I couldn't find a confident answer to that.\n{HELP_LINE}"
+    return (f"{intro}I'd love to help with that! Could you share your order number, or tell me a little more? "
+            "If you'd rather talk to someone, just reply and our customer care team will reach out to you.")
 
 
 def _friendly(fact: str) -> str:
@@ -188,19 +191,21 @@ def _friendly(fact: str) -> str:
 def action_reply(act: dict, order: dict, ref: str, first_turn: bool) -> tuple[str, list[str]]:
     """Confirmation for something the order system just did. Written by code, so it can't over-promise."""
     short = order["order_id"][:8]
+    what = (f"your {order['item'].split(' (')[0].lower()} (order {short})" if order.get("item")
+            else f"order {short}")
     intro = "I'm Ship-Assist, an AI assistant. " if first_turn else ""
     money = _friendly(f"Refund timeline for {order.get('payment_mode')}: {act.get('timeline', '')}") + "."
     if act["kind"] == "cancel_order":
         why = " It was more than a week late, so the cancellation is free." if act.get("reason") == "late" else ""
         refund = (money.replace(" after the pickup quality check", "").replace(" (credited back to your PayLater limit)", "")
                   if act.get("refund") else "It was cash on delivery, so there is nothing to refund.")
-        return (f"{intro}Done. Order {short} is cancelled.{why} {refund}\nYour cancellation ID is **{ref}**.",
+        return (f"{intro}Done! I've cancelled {what}.{why} {refund}\nYour cancellation ID is **{ref}**.",
                 ["CAN-7.1", "REF-5.2"])
     if act.get("replacement"):
-        return (f"{intro}Done. I've booked a replacement for order {short}. A courier will collect the item within "
+        return (f"{intro}Done! I've booked a replacement for {what}. A courier will collect the item within "
                 f"2 business days; please keep it in its original box. Once it passes the doorstep check, your "
                 f"replacement is shipped.\nYour pickup ID is **{ref}**.", ["RET-4.4", "RET-4.3"])
-    return (f"{intro}Done. I've booked a return pickup for order {short}. A courier will collect it within 2 business "
+    return (f"{intro}Done! I've booked a return pickup for {what}. A courier will collect it within 2 business "
             f"days; please keep it in its original box. Once it passes the doorstep check, {money[0].lower() + money[1:]}"
             f"\nYour pickup ID is **{ref}**.", ["RET-4.2", "REF-5.2"])
 
@@ -211,13 +216,13 @@ def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, f
     cites = ["ESC-11.4"]
     intro = "I'm Ship-Assist, an AI assistant. " if first_turn else ""
     if low_conf and not decision.requires_human:
-        why, c = "I'm not sure enough to answer this myself, so I've passed it to our team [BOT-12.2].", "BOT-12.2"
+        why, c = "I've shared this with our customer care team so they can help you properly.", "BOT-12.2"
     elif "7+ days" in reasons:
         why, c = ("This order is more than a week late. An agent can cancel it with a full refund or chase the "
                   "courier for you [CMP-6.3]."), "CMP-6.3"
     elif "compensation" in reasons:
-        why, c = ("Compensation is decided by a person, who checks why the order was late and by how much "
-                  "[CMP-6.1]."), "CMP-6.1"
+        why, c = ("I completely understand, and I'm sorry for the trouble. Compensation is decided by our customer "
+                  "care team, who will look at what happened with your order. I've shared this chat with them."), "CMP-6.1"
     elif "overdue" in reasons:
         why, c = "I'm sorry your refund hasn't arrived. I've asked our refund team to check it with the payment provider.", "REF-5.3"
     elif "COD refund" in reasons:
@@ -227,7 +232,7 @@ def handoff_reply(decision: GuardrailDecision, ticket: str, *, low_conf: bool, f
     elif any(k in reasons for k in ("legal", "fraud", "safety", "harassment")):
         why, c = "This needs a specialist, so I've escalated it as a priority [ESC-11.2].", "ESC-11.2"
     elif "asked for a human" in reasons:
-        why, c = "Sure, I've asked a person to take over [ESC-11.5].", "ESC-11.5"
+        why, c = "Of course! I've asked a member of our customer care team to join you.", "ESC-11.5"
     else:
         why, c = "I've passed this to our support team [ESC-11.4].", "ESC-11.4"
     cites.append(c)
@@ -302,7 +307,8 @@ def token_report(calls: list[dict[str, Any]], baseline: int) -> dict[str, Any]:
 STATS: dict[str, Any] = {"turns": 0, "by_route": {}, "used": 0, "frontier": 0, "baseline": 0, "llm_free_turns": 0}
 
 
-async def handle(session_id: str, message: str, *, explore: bool = False) -> dict[str, Any]:
+async def handle(session_id: str, message: str, *, explore: bool = False,
+                 attachment: dict | None = None) -> dict[str, Any]:
     """explore=True: a what-if run from the architecture page; nothing is committed to the session ledger
     and the semantic cache is bypassed so the real route is always shown."""
     t_start = time.perf_counter()
@@ -315,7 +321,8 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
 
     def finish(reply: str, route: str, model: str, intent: dict[str, Any], confidence: float,
                citations: list[dict[str, Any]], escalated: bool = False, ticket: str | None = None,
-               comp: dict[str, Any] | None = None, summarised_now: bool = False) -> dict[str, Any]:
+               comp: dict[str, Any] | None = None, summarised_now: bool = False,
+               awaiting: str | None = None) -> dict[str, Any]:
         reply = re.sub(r"\s*[\[(](?:[A-Z]{2,5}-)?\d{1,2}\.\d{1,2}[\])]", "", reply)
         citations = [{**c, "id": chapters(c["id"])} for c in citations]
         if route == "human":
@@ -327,9 +334,12 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
         STATS["by_route"][key] = STATS["by_route"].get(key, 0) + 1
         STATS["used"] += tokens["used"]; STATS["frontier"] += tokens["frontier"]; STATS["baseline"] += tokens["baseline"]
         STATS["llm_free_turns"] += 0 if calls else 1
+        mem = memory_public(s, summarised_now)
         return {"reply": reply, "route": route, "model_name": model, "intent": intent,
                 "confidence": round(confidence, 3), "citations": citations, "escalated": escalated,
-                "ticket_id": ticket, "compensation": comp, "memory": memory_public(s, summarised_now),
+                "ticket_id": ticket, "compensation": comp, "memory": mem, "awaiting": awaiting,
+                "path": scenarios.make_path(route, "safety filter" if model == "guardrail" else model,
+                                            tr.steps, tokens, mem),
                 "tokens": tokens, "trace": tr.steps, "latency_ms": int((time.perf_counter() - t_start) * 1000)}
 
     # 1. PII redaction (before anything reaches an LLM or the session log)
@@ -344,7 +354,8 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
             tr.add("help_offer", "customer replied to the offer of help → ticket for customer care")
             intent = {"label": "Call back request", "category": "Others", "confidence": 1.0,
                       "complexity": "simple", "signals": ["help_requested"]}
-            return finish("Thanks. " + _sla(ticket), "human", "support agent", intent, 1.0,
+            return finish("Thank you! I've passed this to our customer care team. " + _sla(ticket), "human",
+                          "support agent", intent, 1.0,
                           _cite_objs(["ESC-11.4"], get_index()), True, ticket)
 
     # 2. prompt-injection filter
@@ -355,15 +366,35 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
         return finish(INJECTION_REFUSAL, "llm1", "guardrail", intent, 1.0,
                       [{"id": "BOT-12.6", "title": "Refusing prompt injection and policy overrides", "score": 1.0}])
     tr.add("injection_filter", "clean")
+    photo = bool(attachment and attachment.get("kind") == "photo")
+    if photo:
+        tr.add("photo", f"photo received: {attachment.get('name', 'image')} (not stored)")
+
+    # 2b. small talk ("thanks", "hi") is answered by code
+    if not photo and (st := scenarios.smalltalk(redacted, first_turn)):
+        tr.add("quick_reply", "greeting / thanks")
+        return finish(st, "action", "quick reply", {"label": "small talk", "category": "Others", "confidence": 1.0,
+                                                   "complexity": "simple", "signals": []}, 1.0, [])
 
     # 3. order lookup (tool) — sticky per session
     order = find_order(message)
+    explicit_order = order is not None
     if order:
         s.order_id = order["order_id"]
     elif s.order_id:
         order = find_order(s.order_id)
     if order and order["order_id"] in s.order_overrides:          # e.g. cancelled earlier in this chat
         order = {**order, "status": s.order_overrides[order["order_id"]]}
+    if photo and order and order.get("scenario") and s.awaiting and s.awaiting.get("what") == "photo":
+        sc = scenarios.handle(order, redacted, photo=True, session=s, commit=not explore, explicit=True)
+        if sc:
+            tr.add("order_system", f"{sc['kind']} → {sc.get('ref')}")
+            return finish(sc["reply"], "action", "order system", {"label": "photo", "category": "Returns",
+                          "confidence": 1.0, "complexity": "simple", "signals": []}, 1.0, [])
+    if photo and not order:
+        return finish("Thank you for the photo! Which order is it for? Just tell me the order number.", "action",
+                      "order system", {"label": "photo", "category": "Others", "confidence": 1.0,
+                                       "complexity": "simple", "signals": []}, 1.0, [], awaiting="order")
     tr.add("order_lookup", f"order {order['order_id'][:8]} · {order['status']} · ₹{order['item_price']}" if order
            else "no order linked")
 
@@ -405,6 +436,17 @@ async def handle(session_id: str, message: str, *, explore: bool = False) -> dic
     tr.add("guardrail_engine", f"{decision.level} · {decision.action}"
            + (f" · human: {'; '.join(decision.human_reasons)}" if decision.requires_human else ""))
     comp = decision.compensation
+
+    # 5a. demo scenarios: tracking, follow-ups, photos, address changes, reschedules, refund dates (code, 0 tokens).
+    # Hard human triggers (compensation, fraud, legal, safety, asking for a person) always win.
+    soft_only = all("refund" in r for r in decision.human_reasons)
+    cancelling = bool(decision.auto_action and decision.auto_action["kind"] == "cancel_order")
+    if order and order.get("scenario") and not cancelling and (not decision.requires_human or soft_only):
+        sc = scenarios.handle(order, redacted, photo=photo, session=s, commit=not explore, explicit=explicit_order)
+        if sc:
+            tr.add("order_system", f"{sc['kind']}" + (f" → {sc['ref']}" if sc.get("ref") else "")
+                   + (" (dry run)" if explore else ""))
+            return finish(sc["reply"], "action", "order system", intent_pub, 1.0, [], awaiting=sc.get("awaiting"))
 
     # 5b. routine in-policy requests are DONE by the order system, confirmed by code: no model, 0 tokens
     if decision.auto_action and order and not decision.requires_human:

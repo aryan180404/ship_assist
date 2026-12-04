@@ -1,0 +1,143 @@
+[
+  {
+    "order_id": "1", "item": "Bluetooth speaker", "product_category": "Electronics", "item_price": 2499,
+    "payment_mode": "UPI", "courier": "Delhivery", "origin": "Mumbai", "city": "Pune",
+    "status": "in_transit", "order_date": "2026-11-23", "promised_date": "2026-11-27", "delivered_date": null,
+    "tracking": [
+      {"date": "2026-11-24", "place": "Bhiwandi, Mumbai", "event": "Picked up from the seller"},
+      {"date": "2026-11-25", "place": "Mumbai hub", "event": "Left the Mumbai hub for Pune"}
+    ],
+    "scenario": "stuck_in_transit",
+    "title": "Left Mumbai, hasn't reached Pune",
+    "description": "No tracking scan for 3 days. The bot shares the last scan and asks the courier team to check with the delivery partner.",
+    "try": "Where is my order 1? It was supposed to come yesterday.",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "2", "item": "Phone (128 GB)", "product_category": "Mobile", "item_price": 18999,
+    "payment_mode": "Card", "courier": "Ekart", "origin": "Delhi", "city": "Bengaluru",
+    "status": "delivered", "order_date": "2026-11-21", "promised_date": "2026-11-26", "delivered_date": "2026-11-26",
+    "tracking": [
+      {"date": "2026-11-22", "place": "Delhi", "event": "Shipped"},
+      {"date": "2026-11-26", "place": "Koramangala, Bengaluru", "event": "Delivered"}
+    ],
+    "scenario": "damaged",
+    "title": "Arrived damaged",
+    "description": "Cracked screen. The bot asks for a photo, then books a free replacement pickup.",
+    "try": "My order 2 arrived with a cracked screen.",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "3", "item": "Cotton kurta set", "product_category": "LifeStyle", "item_price": 1299,
+    "payment_mode": "COD", "courier": "Ekart", "origin": "Surat", "city": "Hyderabad",
+    "status": "out_for_delivery", "order_date": "2026-11-24", "promised_date": "2026-11-28", "delivered_date": null,
+    "tracking": [
+      {"date": "2026-11-25", "place": "Surat", "event": "Shipped"},
+      {"date": "2026-11-28", "place": "Gachibowli, Hyderabad", "event": "Out for delivery with Ravi K."}
+    ],
+    "agent": {"name": "Ravi K.", "window": "2 pm to 6 pm today"},
+    "scenario": "out_for_delivery",
+    "title": "Out for delivery today",
+    "description": "The bot shares the delivery partner's name and today's time window. Cash on delivery, ₹1,299.",
+    "try": "When will order 3 reach me?",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "4", "item": "Running shoes (UK 9)", "product_category": "LifeStyle", "item_price": 3499,
+    "payment_mode": "UPI", "courier": "Xpressbees", "origin": "Delhi", "city": "Chennai",
+    "status": "delivered", "order_date": "2026-11-20", "promised_date": "2026-11-27", "delivered_date": "2026-11-27",
+    "tracking": [
+      {"date": "2026-11-22", "place": "Delhi", "event": "Shipped"},
+      {"date": "2026-11-27", "place": "Adyar, Chennai", "event": "Delivered"}
+    ],
+    "scenario": "wrong_item",
+    "title": "Wrong size delivered",
+    "description": "UK 7 came instead of UK 9. The bot asks for a photo of the label, then books an exchange pickup.",
+    "try": "I ordered size 9 in order 4 but got size 7.",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "5", "item": "Mixer grinder", "product_category": "Home Appliences", "item_price": 4299,
+    "payment_mode": "Card", "courier": "Delhivery", "origin": "Ahmedabad", "city": "Mumbai",
+    "status": "placed", "order_date": "2026-11-27", "promised_date": "2026-12-02", "delivered_date": null,
+    "address": "Flat 12, Powai, Mumbai 400076",
+    "tracking": [{"date": "2026-11-27", "place": "Ahmedabad", "event": "Order confirmed, packing"}],
+    "scenario": "not_shipped",
+    "title": "Not shipped yet",
+    "description": "Still being packed, so the bot can change the delivery address (or cancel it).",
+    "try": "Can I change the delivery address for order 5 to Andheri West, Mumbai 400053?",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "6", "item": "Study table", "product_category": "Furniture", "item_price": 6999,
+    "payment_mode": "PayLater", "courier": "Shadowfax", "origin": "Jodhpur", "city": "Jaipur",
+    "status": "delayed", "order_date": "2026-11-14", "promised_date": "2026-11-20", "delivered_date": null,
+    "tracking": [
+      {"date": "2026-11-16", "place": "Jodhpur", "event": "Shipped"},
+      {"date": "2026-11-19", "place": "Jaipur hub", "event": "Held at hub: bulky item, waiting for a truck slot"}
+    ],
+    "scenario": "very_late",
+    "title": "8 days late",
+    "description": "Held at the Jaipur hub. The bot apologises and offers to cancel it with a full refund.",
+    "try": "Order 6 is more than a week late.",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "7", "item": "Wireless headphones", "product_category": "Electronics", "item_price": 1999,
+    "payment_mode": "UPI", "courier": "Ekart", "origin": "Noida", "city": "Lucknow",
+    "status": "refund_initiated", "order_date": "2026-11-15", "promised_date": "2026-11-19", "delivered_date": "2026-11-19",
+    "refund": {"amount": 1999, "started": "2026-11-26", "expected_by": "2026-11-29", "to": "UPI"},
+    "tracking": [
+      {"date": "2026-11-24", "place": "Lucknow", "event": "Return picked up"},
+      {"date": "2026-11-26", "place": "Lucknow", "event": "Passed quality check, refund started"}
+    ],
+    "scenario": "refund_in_progress",
+    "title": "Refund in progress",
+    "description": "Return passed the quality check. The bot gives the exact date the money should arrive.",
+    "try": "Where is my refund for order 7?",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "8", "item": "Set of 3 novels", "product_category": "Books & General merchandise", "item_price": 899,
+    "payment_mode": "Wallet", "courier": "India Post", "origin": "Delhi", "city": "Kolkata",
+    "status": "delivery_failed", "order_date": "2026-11-22", "promised_date": "2026-11-27", "delivered_date": null,
+    "tracking": [
+      {"date": "2026-11-23", "place": "Delhi", "event": "Shipped"},
+      {"date": "2026-11-27", "place": "Salt Lake, Kolkata", "event": "Delivery attempted: customer not available"}
+    ],
+    "scenario": "missed_delivery",
+    "title": "Missed delivery attempt",
+    "description": "Nobody was home yesterday. The bot reschedules delivery for a day that suits you.",
+    "try": "I missed the delivery for order 8, can it come tomorrow?",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "9", "item": "Winter jacket", "product_category": "LifeStyle", "item_price": 2199,
+    "payment_mode": "Card", "courier": "Delhivery", "origin": "Ludhiana", "city": "Delhi",
+    "status": "return_pickup_scheduled", "order_date": "2026-11-18", "promised_date": "2026-11-22", "delivered_date": "2026-11-22",
+    "pickup_date": "2026-11-29",
+    "tracking": [
+      {"date": "2026-11-22", "place": "Dwarka, Delhi", "event": "Delivered"},
+      {"date": "2026-11-27", "place": "Dwarka, Delhi", "event": "Return requested, pickup booked for 29 Nov"}
+    ],
+    "scenario": "pickup_reschedule",
+    "title": "Return pickup booked",
+    "description": "Pickup is on 29 Nov but you're away. The bot moves it to another day.",
+    "try": "I won't be home on 29 Nov for the order 9 pickup. Can you move it to 1 December?",
+    "expect": "Order system"
+  },
+  {
+    "order_id": "10", "item": "Kitchen storage set (3 boxes)", "product_category": "Home", "item_price": 1499,
+    "payment_mode": "UPI", "courier": "Ekart", "origin": "Rajkot", "city": "Ahmedabad",
+    "status": "delivered", "order_date": "2026-11-21", "promised_date": "2026-11-26", "delivered_date": "2026-11-26",
+    "tracking": [
+      {"date": "2026-11-22", "place": "Rajkot", "event": "Shipped"},
+      {"date": "2026-11-26", "place": "Navrangpura, Ahmedabad", "event": "Delivered"}
+    ],
+    "scenario": "missing_item",
+    "title": "One box missing",
+    "description": "Only 2 of 3 boxes arrived. The bot asks for a photo of the package, then opens an investigation.",
+    "try": "Order 10 only had 2 boxes, one is missing.",
+    "expect": "Order system"
+  }
+]

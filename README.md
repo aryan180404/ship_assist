@@ -10,6 +10,7 @@ customer-care dataset. Three LLMs behind an intent router and a 0.8 confidence g
 | Backend (FastAPI) | `backend/` |
 | Chat UI | `frontend/` → http://127.0.0.1:8000/ |
 | How it works (route explorer, token savings, demo orders) | `frontend/architecture.html` → http://127.0.0.1:8000/architecture.html |
+| Demo conversation (10 messages played live, one summary) | `frontend/demo.html` → http://127.0.0.1:8000/demo.html |
 | Architecture deck | `deck/` → http://127.0.0.1:8000/deck/ (also opens from the chat header) |
 | Architecture notes | `docs/ARCHITECTURE.md`, `docs/architecture.svg` |
 | Knowledge graph (graphify) | `graphify-out/` |
@@ -81,3 +82,23 @@ Limits to know:
 - **Conversation memory lives in the function instance.** When Vercel starts a new instance, a chat loses its earlier turns. That's fine for a demo; production would move sessions into a store such as Redis or Postgres.
 - **First request after a cold start takes ~9 s** while the policy index and intent classifier are built.
 - **Retrieval without embeddings** put the right clause first in 8/10 test questions and in the top 3 in 9/10; the 0.8 gate hands off when it misses.
+
+## Demo orders 1–10
+Ten made-up orders (`data/demo_orders.json`) across Indian cities, each a different kind of help the order
+system handles itself at 0 tokens (`backend/scenarios.py`):
+
+| # | Scenario | What the bot does |
+|---|---|---|
+| 1 | Left Mumbai, no scan before Pune | shares last scan, asks the courier team to chase the delivery partner (FU- id) |
+| 2 | Phone arrived damaged | asks for a photo, then books a free replacement (RP- id) |
+| 3 | Out for delivery today | delivery partner's name and time window, COD amount |
+| 4 | Wrong size delivered | asks for a photo of the label, then books an exchange (EX- id) |
+| 5 | Not shipped yet | changes the delivery address (or cancels) |
+| 6 | 8 days late | apologises, offers cancel with full refund or "chase it" |
+| 7 | Refund in progress | exact date the money should arrive |
+| 8 | Missed delivery attempt | reschedules for the day you name (RS- id) |
+| 9 | Return pickup booked | moves the pickup to another day |
+| 10 | One box missing | asks for a photo of the package, opens a warehouse check (MI- id) |
+
+Photos are shown in the chat but never uploaded; the backend only receives `attachment: {kind: "photo"}`.
+Every reply carries a two-line `path` explaining the route it took and the tokens it saved.

@@ -238,7 +238,7 @@ REFUND_INFO = re.compile(r"\b(how (long|many days|much time)|when (will|do|does|
 REFUND_REQUEST = re.compile(r"\b(i (want|need|demand|would like)|give me|process (my|the|a)|initiate|start|"
                             r"get my money|not (received|got|credited)|still (not|haven't|hasn't)|overdue|"
                             r"where is my refund|refund (me|my|this|it))\b", re.I)
-COMP_ASK = re.compile(r"\b(compensat\w*|goodwill|make (it )?up for|something for the (wait|delay|trouble)|"
+COMP_ASK = re.compile(r"\b(compensat\w*|goodwill|make (it )?up for|something for (all )?(the |this |my )?(wait|delay|trouble|inconvenience|hassle)|"
                       r"free (super)?coins|pay me|damages|what will i get|kuch milega)\b", re.I)
 COMP_DEMAND = re.compile(r"\b(compensat\w*|refund|cashback|pay me|money back|damages)\b", re.I)
 AMOUNT_RE = re.compile(r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)|([\d,]{3,})\s*(?:rs|rupees|inr)\b", re.I)

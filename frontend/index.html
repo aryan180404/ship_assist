@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=20261203b">
+  <link rel="stylesheet" href="styles.css?v=20261205a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -28,6 +28,8 @@
     <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1"/><path d="M3 9h18M12 9v11M12 9c-1.5-3-5-3.5-5-1.2C7 9 12 9 12 9zm0 0c1.5-3 5-3.5 5-1.2C17 9 12 9 12 9z"/></symbol>
     <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4 3 8.5l9 4.5 9-4.5z"/><path d="m3 13 9 4.5 9-4.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5a1.5 1.5 0 0 1 1.5-1.5h2.3L9.3 5h5.4l1.5 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.3"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></symbol>
   </svg>
 
   <div class="app">
@@ -51,13 +53,17 @@
           <svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>
           <span class="btn-label-long">How it works</span>
         </a>
+        <a class="btn btn-quiet btn-icon-sm" href="demo.html" aria-label="Demo conversation">
+          <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>
+          <span class="btn-label-long">Demo chat</span>
+        </a>
         <button type="button" class="btn btn-quiet btn-icon-sm" id="deck-btn" aria-label="Architecture deck">
           <svg class="icon" aria-hidden="true"><use href="#i-slides"/></svg>
           <span class="btn-label-long">Architecture deck</span>
         </button>
-        <button type="button" class="btn btn-outline" id="new-chat-btn">
+        <button type="button" class="btn btn-outline" id="new-chat-btn" aria-label="New chat">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
-          <span>New chat</span>
+          <span class="new-chat-label">New chat</span>
         </button>
       </div>
     </header>
@@ -68,7 +74,7 @@
         <span>Try a demo order</span>
       </button>
       <div class="demo-menu" id="demo-menu" role="menu" aria-label="Demo orders" hidden>
-        <p class="demo-menu-head">Each one tests a different rule. <a href="architecture.html#orders">What are these?</a></p>
+        <p class="demo-menu-head">Ten made-up orders, each with a different problem. Pick one and we’ll fill in a question for you.</p>
         <div class="demo-list" id="demo-list"></div>
       </div>
     </div>
@@ -77,13 +83,13 @@
       <div class="chat-inner">
         <section class="empty" id="empty" aria-labelledby="empty-title">
           <h1 id="empty-title">How can we help with your order?</h1>
-          <p class="empty-lead">Ask about tracking, late or damaged deliveries, returns, refunds or cancellations. Every answer shows which model replied, how sure it was and the policy it relied on. Refunds and anything it can’t settle go to a human agent. <a href="architecture.html">See how each message is routed</a>.</p>
+          <p class="empty-lead">Ask about deliveries, returns, refunds or anything about your order. Try a demo order to see how it helps.</p>
           <div class="starter-group" role="group" aria-label="Start with a common question">
-            <button type="button" class="starter" data-prompt="Where is my order?">Where is my order?</button>
-            <button type="button" class="starter" data-prompt="My item arrived damaged">My item arrived damaged</button>
-            <button type="button" class="starter" data-prompt="I want a refund">I want a refund</button>
-            <button type="button" class="starter" data-prompt="Cancel my order">Cancel my order</button>
-            <button type="button" class="starter" data-prompt="I'd like to talk to a human">Talk to a human</button>
+            <button type="button" class="starter" data-prompt="Where is my order 1?">Where is my order 1?</button>
+            <button type="button" class="starter" data-prompt="My order 2 arrived damaged.">My order 2 arrived damaged</button>
+            <button type="button" class="starter" data-prompt="Can I change the delivery address for order 5?">Change address for order 5</button>
+            <button type="button" class="starter" data-prompt="I missed the delivery for order 8, can it come tomorrow?">Reschedule delivery for order 8</button>
+            <button type="button" class="starter" data-prompt="I'd like to talk to a person, please.">Talk to a person</button>
           </div>
         </section>
 
@@ -99,9 +105,23 @@
     <div class="dock">
       <div class="dock-inner">
 
+        <div class="attach-preview" id="attach-preview" hidden>
+          <span class="attach-thumb-slot" id="attach-thumb"></span>
+          <span class="attach-name" id="attach-name"></span>
+          <button type="button" class="attach-remove" id="attach-remove" aria-label="Remove photo">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+          </button>
+        </div>
         <form class="composer" id="composer" novalidate>
           <label for="input" class="sr-only">Message Ship-Assist</label>
-          <textarea id="input" rows="1" placeholder="Describe the issue, include order ID" autocomplete="off" enterkeyhint="send" maxlength="2000"></textarea>
+          <textarea id="input" rows="1" placeholder="Type your question, like “Where is order 3?”" autocomplete="off" enterkeyhint="send" maxlength="2000"></textarea>
+          <input type="file" id="photo-input" class="sr-only" accept="image/*" tabindex="-1" aria-hidden="true">
+          <span class="attach-wrap">
+            <button type="button" class="attach" id="attach-btn" aria-label="Add a photo">
+              <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+            </button>
+            <span class="attach-tip" id="attach-tip" aria-hidden="true">Add a photo</span>
+          </span>
           <button type="submit" class="send" id="send" aria-label="Send message" disabled>
             <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
           </button>
@@ -131,6 +151,6 @@
     <iframe id="deck-frame" title="Ship-Assist architecture deck" loading="lazy"></iframe>
   </dialog>
 
-  <script src="app.js?v=20261203b" defer></script>
+  <script src="app.js?v=20261205a" defer></script>
 </body>
 </html>

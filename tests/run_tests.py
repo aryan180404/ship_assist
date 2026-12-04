@@ -135,7 +135,7 @@ async def test_routing() -> None:
           r["intent"]["complexity"] == "complex" and (tried_l2 or r["route"] in {"human", "action"}), r["route"])
     r = await handle("t4", "what is the capital of france")
     check("off-topic: below gate -> no answer invented, help offered, no ticket yet",
-          r["route"] == "fallback" and r["confidence"] < 0.8 and r["ticket_id"] is None and "reply to this message" in r["reply"])
+          r["route"] == "fallback" and r["confidence"] < 0.8 and r["ticket_id"] is None and "reply" in r["reply"] and "confident" not in r["reply"].lower())
     r = await handle("t4", "yes please")
     check("replying to the offer opens a ticket", r["route"] == "human" and (r["ticket_id"] or "").startswith("SZ-")
           and "Your ticket ID is" in r["reply"])
@@ -245,6 +245,35 @@ async def test_live_path_mocked() -> None:
     _ = mem
 
 
+async def test_demo_scenarios() -> None:
+    print("demo scenarios (orders 1-10)")
+    SESSIONS.clear()
+    from backend.scenarios import DEMO_SCRIPT, parse_day
+    from datetime import date
+    check("parse 'tomorrow' / '1 December' / 'monday'", parse_day("can it come tomorrow") == date(2026, 11, 29)
+          and parse_day("move it to 1 December") == date(2026, 12, 1) and parse_day("monday please") == date(2026, 11, 30))
+    rs = []
+    for msg in DEMO_SCRIPT["messages"]:
+        rs.append(await handle("demo-t", msg["text"], attachment=msg["attachment"]))
+    routes = [r["route"] for r in rs]
+    check("order 1 stuck in transit -> follow-up with the courier (FU-)", routes[0] == "action" and "FU-" in rs[0]["reply"])
+    check("order 2 damaged -> asks for a photo first", routes[1] == "action" and rs[1]["awaiting"] == "photo")
+    check("photo -> replacement booked (RP-), 0 tokens", routes[2] == "action" and "RP-" in rs[2]["reply"]
+          and rs[2]["tokens"]["used"] == 0)
+    check("order 5 address change applied", routes[3] == "action" and "Andheri West" in rs[3]["reply"])
+    check("order 8 delivery rescheduled for tomorrow", routes[4] == "action" and "29 Nov" in rs[4]["reply"])
+    check("order 7 refund date given", routes[5] == "action" and "29 Nov" in rs[5]["reply"])
+    check("general policy question is NOT hijacked by the sticky order", routes[6] != "action", routes[6])
+    check("order 6 (8 days late) cancelled with a CN- reference", routes[7] == "action" and "CN-" in rs[7]["reply"])
+    check("compensation ask -> customer care ticket", routes[8] == "human" and "SZ-" in rs[8]["reply"])
+    check("thanks -> quick reply, 0 tokens", routes[9] == "action" and rs[9]["tokens"]["used"] == 0)
+    check("every reply carries a two-line path", all(r["path"].count(chr(10)) == 1 for r in rs))
+    check("no 'not confident' wording anywhere", not any("confident" in r["reply"].lower() for r in rs))
+    check("at least 7 of 10 solved without a person or an LLM", routes.count("action") >= 7, str(routes))
+    r = await handle("demo-u", "Here is the photo.", attachment={"kind": "photo", "name": "x.jpg"})
+    check("photo with no order -> asks which order", r["awaiting"] == "order")
+
+
 def main() -> None:
     test_guardrail_math()
     test_pii_and_injection()
@@ -253,6 +282,7 @@ def main() -> None:
     asyncio.run(test_memory())
     asyncio.run(test_angry_routing())
     asyncio.run(test_live_path_mocked())
+    asyncio.run(test_demo_scenarios())
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)
 

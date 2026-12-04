@@ -20,6 +20,10 @@ def _orders() -> dict[str, dict[str, Any]]:
 
 
 def find_order(text: str) -> dict[str, Any] | None:
+    from .scenarios import find_demo
+    demo = find_demo(text)          # demo orders 1-10 ("order 3", "#3")
+    if demo:
+        return demo
     db = _orders()
     if (m := UUID_RE.search(text)) and m.group(0).lower() in db:
         return db[m.group(0).lower()]
@@ -38,7 +42,13 @@ def mentions_order_id(text: str) -> bool:
 
 
 def sample_orders() -> list[dict[str, Any]]:
-    """Demo orders that exercise each guardrail branch (plus one 'placed' order)."""
+    """The 10 demo scenario orders (ids 1-10) shown in the UI."""
+    from .scenarios import demo_orders
+    demo = list(demo_orders().values())
+    if demo:
+        keys = ("order_id", "item", "title", "description", "try", "expect", "status", "product_category",
+                "item_price", "city", "payment_mode")
+        return [{**{k: o.get(k) for k in keys}, "scenario": o["title"], "lesson": o["description"]} for o in demo]
     db = list(_orders().values())
     demo = [o for o in db if o.get("demo")]
     placed = next((o for o in db if o["status"] == "placed" and o not in demo), None)
@@ -90,9 +100,11 @@ def describe(o: dict[str, Any]) -> dict[str, str]:
 def order_block(order: dict[str, Any] | None) -> str:
     if not order:
         return "No order is linked to this conversation. If the customer needs order-specific help, ask for the order ID."
-    keep = ["order_id", "product_category", "item_price", "status", "order_date", "promised_date",
-            "delivered_date", "payment_mode", "courier", "city"]
+    keep = ["order_id", "item", "product_category", "item_price", "status", "order_date", "promised_date",
+            "delivered_date", "payment_mode", "courier", "origin", "city"]
     lines = [f"{k}: {order.get(k)}" for k in keep if order.get(k) is not None]
+    for ev in order.get("tracking", []):
+        lines.append(f"tracking {ev['date']} {ev['place']}: {ev['event']}")
     return ("Logged-in session: customer identity is already verified per FRD-10.2 - do NOT ask for "
             "phone digits or other verification.\n" + "\n".join(lines))
 
