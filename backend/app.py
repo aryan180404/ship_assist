@@ -49,11 +49,34 @@ async def reset(body: ResetIn):
 
 
 @app.get("/api/health")
-async def health():
-    return {"groq": settings.groq_enabled, "frontier": settings.frontier_enabled,
-            "frontier_model": settings.frontier_model, "llm1_model": settings.llm1_model,
-            "llm3_model": settings.llm3_model, "mode": settings.mode,
-            "retriever": get_index().emb.kind if get_index().emb else None}
+async def health(check: int = 0):
+    out = {"groq": settings.groq_enabled, "frontier": settings.frontier_enabled,
+           "frontier_model": settings.frontier_model, "llm1_model": settings.llm1_model,
+           "llm3_model": settings.llm3_model, "mode": settings.mode,
+           "retriever": get_index().emb.kind if get_index().emb else None}
+    if check:
+        # Deployment diagnostics. Never returns the key itself.
+        import os
+        import httpx
+        raw = os.getenv("GROQ_API_KEY")
+        key = settings.groq_api_key
+        out["key_present"] = bool(raw)
+        out["key_looks_valid"] = key.startswith("gsk_") and len(key) > 40 and not any(c in key for c in "\"' ")
+        out["key_has_quotes_or_spaces"] = bool(raw) and (raw != raw.strip() or raw.strip()[:1] in "\"'")
+        if key:
+            try:
+                async with httpx.AsyncClient(timeout=8) as c:
+                    r = await c.get("https://api.groq.com/openai/v1/models",
+                                    headers={"Authorization": f"Bearer {key}"})
+                ids = {m["id"] for m in r.json().get("data", [])} if r.status_code == 200 else set()
+                out["groq_check"] = "ok" if r.status_code == 200 else f"HTTP {r.status_code}"
+                out["models_available"] = {m: m in ids for m in
+                                           (settings.llm1_model, settings.frontier_model, settings.llm3_model)}
+            except Exception as e:  # noqa: BLE001
+                out["groq_check"] = f"error: {type(e).__name__}"
+        else:
+            out["groq_check"] = "no key in this deployment's environment"
+    return out
 
 
 @app.get("/api/stats")
