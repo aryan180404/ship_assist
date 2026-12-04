@@ -38,6 +38,15 @@
         ],
         "createdAt": "2026-12-04T04:44:53.058Z",
         "reason": "Claude verified 2026-12-05: the only pulse on demo.html is the typing indicator, shown only while a real /api/chat request is in flight (genuinely live), hidden otherwise"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "frontend/usecases.html"
+        ],
+        "createdAt": "2026-12-04T06:34:36.789Z",
+        "reason": "Claude verified 2026-12-06: usecases.html has no pulsing element; the match is the shared styles.css .typing-dots rule (chat typing indicator), which this page loads but never renders"
       }
     ]
   }
