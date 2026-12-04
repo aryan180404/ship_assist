@@ -29,9 +29,33 @@ CANCEL = re.compile(r"\bcancel\w*\b", re.I)
 SMALLTALK_THANKS = re.compile(r"^(?![\s\S]*\b(one more|also|but|another|question|help me|can you|could you|where|what|how|order)\b)"
                               r"(?![\s\S]*\?)\s*(thanks?|thank you|thx|ty|great,? thanks|ok(ay)? thanks|that'?s all|perfect)"
                               r"\b[\s\S]{0,40}$", re.I)
+DAMAGE = re.compile(r"\b(damag\w*|crack\w*|broken|smash\w*|scratch\w*|dent\w*|defect\w*|not working|dead on arrival)\b", re.I)
+WRONG = re.compile(r"\b(wrong|size|colou?r|different|instead)\b", re.I)
+MISSING = re.compile(r"\b(missing|only \d|one box|not in the (box|package)|empty)\b", re.I)
+REFUND_KEYS = re.compile(r"\b(refund\w*|money|paisa)\b", re.I)
+PICKUP_KEYS = re.compile(r"\b(pick ?up|collect\w*)\b", re.I)
 SMALLTALK_HI = re.compile(r"^\s*(hi|hello|hey|namaste|good (morning|afternoon|evening))[\s!.]*$", re.I)
+def _any(*rs: re.Pattern) -> re.Pattern:
+    return re.compile("|".join(f"(?:{r.pattern})" for r in rs), re.I)
+
+
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+SCENARIO_KEYS: dict[str, re.Pattern] = {}   # filled below, once every pattern exists
+
+
+SCENARIO_KEYS.update({
+    "stuck_in_transit": _any(WHERE, CHASE),
+    "out_for_delivery": _any(WHERE, RESCHEDULE),
+    "very_late": _any(WHERE, CHASE),
+    "missed_delivery": _any(WHERE, RESCHEDULE),
+    "pickup_reschedule": _any(PICKUP_KEYS, RESCHEDULE),
+    "refund_in_progress": REFUND_KEYS,
+    "not_shipped": _any(ADDRESS, WHERE),
+    "damaged": DAMAGE,
+    "wrong_item": WRONG,
+    "missing_item": MISSING,
+})
 
 
 @lru_cache(maxsize=1)
@@ -103,7 +127,10 @@ def handle(order: dict[str, Any], text: str, *, photo: bool, session: Any, commi
     sc = order.get("scenario")
     oid, item = order["order_id"], order.get("item", "order").split(" (")[0]
     awaiting_here = bool(session.awaiting and session.awaiting.get("order_id") == oid)
-    if not explicit and not awaiting_here and not photo and not (CHASE.search(text) or RESCHEDULE.search(text)):
+    # Only messages ABOUT this scenario (or answering the bot's question) are handled here; a policy question
+    # about the same order ("how long is the replacement window?") goes to RAG + the LLM instead.
+    keys = SCENARIO_KEYS.get(sc)
+    if not (awaiting_here or photo or (keys is not None and keys.search(text))):
         return None
     state = session.scenario_state.setdefault(oid, {}) if commit else dict(session.scenario_state.get(oid, {}))
     last = (order.get("tracking") or [{}])[-1]
@@ -129,6 +156,8 @@ def handle(order: dict[str, Any], text: str, *, photo: bool, session: Any, commi
                     f"and we'll update you here within 24 hours.\nYour follow-up ID is **{ref}**.", "courier_followup", ref)
 
     if sc in {"damaged", "wrong_item", "missing_item"}:
+        if state.get("ref") and not photo:      # already resolved: follow-up questions go to the LLM
+            return None
         waiting = session.awaiting and session.awaiting.get("order_id") == oid and session.awaiting.get("what") == "photo"
         if photo:
             if sc == "damaged":
@@ -265,17 +294,20 @@ def make_path(route: str, model: str, steps: list[dict[str, Any]], tokens: dict[
 
 
 DEMO_SCRIPT = {
-    "title": "One customer, ten messages",
+    "title": "One order, one long chat",
+    "order": {"order_id": "2", "item": "Phone (128 GB)", "title": "Arrived damaged"},
     "messages": [
-        {"text": "Hi! Where is my order 1? It was supposed to come yesterday.", "attachment": None},
-        {"text": "Also, my order 2 arrived with a cracked screen.", "attachment": None},
+        {"text": "Hi! I bought a phone last week, order 2. What's the return or replacement window for phones?",
+         "attachment": None},
+        {"text": "And does a replacement cost me anything?", "attachment": None},
+        {"text": "Okay, so it actually arrived with a cracked screen.", "attachment": None},
         {"text": "Here is the photo.", "attachment": {"kind": "photo", "name": "cracked-screen.jpg"}},
-        {"text": "Can I change the delivery address for order 5 to Andheri West, Mumbai 400053?", "attachment": None},
-        {"text": "I missed the delivery for order 8, can it come tomorrow?", "attachment": None},
-        {"text": "Where is my refund for order 7?", "attachment": None},
-        {"text": "How many days do I have to return clothes?", "attachment": None},
-        {"text": "Order 6 is more than a week late. Please cancel it.", "attachment": None},
+        {"text": "Should I send the charger and the box back with it?", "attachment": None},
+        {"text": "Honestly, this is the second phone from you that arrived broken. I'm really frustrated, "
+                 "I need it for work by Monday!", "attachment": None},
+        {"text": "Is there any way to get the replacement faster, like priority delivery?", "attachment": None},
         {"text": "Can I get something for all this trouble?", "attachment": None},
+        {"text": "Will the new phone come with the full warranty?", "attachment": None},
         {"text": "Thank you, that's all!", "attachment": None},
     ],
 }

@@ -1,5 +1,6 @@
-/* Ship-Assist demo conversation: plays a scripted customer chat against /api/chat in one fresh
-   session, then shows ONE summary for the whole conversation (routes + tokens). */
+/* Ship-Assist demo conversation: plays one long scripted chat about one order against /api/chat in
+   one fresh session, tags each reply with the path it took, then shows ONE summary for the whole
+   thread (who answered, how it worked, tokens). */
 (() => {
   "use strict";
 
@@ -22,6 +23,7 @@
   const els = {
     play: $("play-btn"), playLabel: $("play-label"), progress: $("progress"),
     messages: $("messages"), typing: $("typing"), summary: $("summary"), mockFlag: $("mock-flag"),
+    subject: $("thread-subject"),
   };
 
   const state = { script: null, session: "", idx: 0, results: [], running: false, userShown: -1, mockFailed: false };
@@ -118,6 +120,175 @@
     },
   };
 
+  /* ---------- path: what each reply took (route tag + "How it worked") ---------- */
+
+  const steps = (d) => new Set((Array.isArray(d.trace) ? d.trace : []).map((s) => s && s.step));
+  const usedTokens = (d) => +((d.tokens || {}).used) || 0;
+  const ranSummary = (d) => !!((d.memory || {}).new_summary_this_turn) || steps(d).has("memory_llm3");
+  const ranRag = (d) => steps(d).has("policy_rag");
+
+  // One key per kind of path, ignoring the Summary LLM (it runs alongside, not instead).
+  function pathKey(d) {
+    const st = steps(d);
+    const model = String(d.model_name || "").toLowerCase();
+    if (model === "guardrail" || model === "safety filter") return "guard";
+    switch (d.route) {
+      case "action": return model === "quick reply" || st.has("quick_reply") ? "quick" : "order";
+      case "llm1": return ranRag(d) ? "llm1-rag" : "llm1";
+      case "llm2": return st.has("cascade") ? "cascade" : ranRag(d) ? "llm2-rag" : "llm2";
+      case "human": return "human";
+      case "fallback": return "fallback";
+      default: return "other";
+    }
+  }
+  const TAGS = {
+    guard: "Safety filter", quick: "Quick reply", order: "Order system",
+    "llm1-rag": "Fast LLM · RAG", llm1: "Fast LLM",
+    cascade: "Fast LLM → Frontier LLM · RAG", "llm2-rag": "Frontier LLM · RAG", llm2: "Frontier LLM",
+    human: "Customer care", fallback: "Verified facts · offered help", other: "Ship-Assist",
+  };
+  function routeTag(d) {
+    const k = pathKey(d);
+    let t = TAGS[k];
+    if (k === "cascade" && !ranRag(d)) t = "Fast LLM → Frontier LLM";
+    if (k === "human" && d.ticket_id) t += " · ticket";
+    if (!usedTokens(d) && (k === "quick" || k === "order" || k === "guard" || k === "human")) t += " · 0 tokens";
+    if (ranSummary(d)) t += " + Summary LLM";
+    return t;
+  }
+  const dotFor = (d) => (d.route in ROUTES ? d.route : "fallback");
+
+  const SIGNALS = {
+    anger: "frustration", repeat_contact: "a repeat problem", multi_intent: "several questions at once",
+    high_value: "a high-value order", long_message: "a long message", legal_threat: "a legal threat",
+    comp_above_cap: "a large compensation ask", historical_risk: "a risky history",
+  };
+  const ORDER_ACTS = [
+    [/^photo_request/, "asked for a photo"], [/^replacement/, "booked the replacement"],
+    [/^exchange/, "booked an exchange"], [/^cancel/, "cancelled the order"],
+    [/^reschedule_pickup/, "moved the pickup"], [/^reschedule/, "moved the delivery"],
+    [/^address/, "changed the address"], [/^investigation/, "opened a check with the warehouse"],
+    [/^(status|track)/, "looked up the pickup and tracking"], [/^refund/, "checked the refund"],
+  ];
+  function listWords(xs) {
+    if (xs.length < 2) return xs.join("");
+    return xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+  }
+  const firstLine = (d) => String(d.path || "").split("\n")[0].trim();
+  const range = (a, b) => (a === b ? "Message " + a : "Messages " + a + "–" + b);
+
+  // Builds the plain-words timeline from the real responses.
+  function buildStory(rs) {
+    const groups = [];
+    rs.forEach((d, i) => {
+      const k = pathKey(d);
+      const last = groups[groups.length - 1];
+      if (last && last.key === k) last.items.push({ d, n: i + 1 });
+      else groups.push({ key: k, items: [{ d, n: i + 1 }] });
+    });
+    const seenClauses = new Set();
+    let ragNamed = false;
+    const summaryAt = rs.map((d, i) => (ranSummary(d) ? i + 1 : 0)).filter(Boolean);
+    const out = [];
+
+    groups.forEach((g) => {
+      const a = g.items[0].n, b = g.items[g.items.length - 1].n;
+      const ds = g.items.map((x) => x.d);
+      const zero = ds.every((d) => !usedTokens(d));
+      let lead = "", text = "";
+      const rag = () => {
+        const titles = [];
+        ds.forEach((d) => {
+          if (!ranRag(d)) return;
+          (Array.isArray(d.citations) ? d.citations : []).forEach((c) => {
+            if (!c || !c.title) return;
+            const id = c.id || c.title;
+            if (!seenClauses.has(id)) { seenClauses.add(id); titles.push(c.title); }
+          });
+        });
+        const again = ragNamed;
+        const name = ragNamed ? "RAG" : "RAG (company policy search)";
+        ragNamed = true;
+        return titles.length
+          ? name + " pulled the right policy clauses (" + titles.join(", ") + ")"
+          : name + " pulled the relevant policy clauses" + (again ? " again" : "");
+      };
+      const reasons = () => {
+        const r = [];
+        ds.forEach((d) => ((d.intent || {}).signals || []).forEach((s) => {
+          if (SIGNALS[s] && !r.includes(SIGNALS[s])) r.push(SIGNALS[s]);
+        }));
+        return r;
+      };
+      switch (g.key) {
+        case "llm1-rag":
+          lead = ds.length > 1 ? "Policy questions" : "A policy question";
+          text = rag() + " and the Fast LLM answered in plain words.";
+          break;
+        case "llm1":
+          lead = ds.length > 1 ? "Simple questions" : "A simple question";
+          text = "The Fast LLM answered in plain words.";
+          break;
+        case "llm2-rag": case "llm2": case "cascade": {
+          const r = reasons();
+          lead = "Escalated";
+          text = g.key === "cascade"
+            ? "The Fast LLM’s draft wasn’t good enough, so the Frontier LLM rewrote it."
+            : (r.length ? cap(listWords(r)) + (r.length > 1 ? " were" : " was") + " detected"
+                        : "It was flagged as tricky") + ", so it went to the Frontier LLM.";
+          if (ds.some(ranRag)) text += " " + rag() + " for it to work from.";
+          break;
+        }
+        case "order": {
+          const acts = [];
+          ds.forEach((d) => (Array.isArray(d.trace) ? d.trace : []).forEach((s) => {
+            if (!s || s.step !== "order_system") return;
+            const det = String(s.detail || "").trim();
+            const hit = ORDER_ACTS.find(([re]) => re.test(det));
+            const v = hit ? hit[1] : null;
+            if (v && !acts.includes(v)) acts.push(v);
+          }));
+          lead = "Order actions";
+          text = "The order system " + (acts.length ? acts.join(", then ") : "handled it from the order’s own data") + ". " +
+            (zero ? "No AI model, 0 tokens." : "A small model only helped read the message.");
+          break;
+        }
+        case "quick":
+          lead = "Small talk";
+          text = "A quick reply written by code" + (zero ? ". No AI model, 0 tokens." : ".");
+          break;
+        case "human": {
+          const comp = ds.some((d) => /compens/i.test(((d.intent || {}).label || "") + " " + ((d.intent || {}).category || "")) || d.compensation);
+          lead = "Handed over";
+          text = (comp ? "Compensation needs a person" : "This needs a person") +
+            ", so customer care took over" + (ds.some((d) => d.ticket_id) ? " with a ticket." : ".");
+          break;
+        }
+        case "fallback":
+          lead = "No sure answer";
+          text = "It shared only verified facts and offered customer care, instead of guessing.";
+          break;
+        case "guard":
+          lead = "Blocked";
+          text = "The safety filter stopped an attempt to change the assistant’s rules. No AI model used.";
+          break;
+        default:
+          lead = "Answered";
+          text = firstLine(ds[0]) || "Ship-Assist answered.";
+      }
+      out.push({ when: range(a, b), lead, text, route: dotFor(ds[0]) });
+      if (summaryAt.length && summaryAt[0] >= a && summaryAt[0] <= b) {
+        const later = summaryAt.slice(1);
+        out.push({
+          when: "From message " + summaryAt[0], lead: "", route: "summary",
+          text: "The chat got long, so the Summary LLM folded earlier messages into a short summary and kept the last two word for word" +
+            (later.length ? ". It refreshed the summary at message" + (later.length > 1 ? "s " : " ") + listWords(later.map(String)) + "." : "."),
+        });
+      }
+    });
+    return out;
+  }
+
   /* ---------- rendering ---------- */
 
   function renderUser(i, item) {
@@ -148,7 +319,11 @@
     const card = el("div", "card");
     const reply = el("div", "reply", renderMarkdown(data.reply || "Sorry, I didn’t get a reply for that one."));
     card.appendChild(reply);
-    li.append(head, card);
+    const tag = el("p", "route-tag", '<span class="rdot rdot-' + dotFor(data) + '" aria-hidden="true"></span><span></span>');
+    tag.lastChild.textContent = routeTag(data);
+    tag.setAttribute("aria-label", "Path: " + routeTag(data));
+    if (data.path) tag.title = String(data.path);
+    li.append(head, card, tag);
     els.messages.appendChild(li);
     reveal(li);
   }
@@ -183,6 +358,14 @@
     card.querySelector(".btn-retry").focus({ preventScroll: true });
   }
   function clearError() { const e = $("demo-error"); if (e) e.remove(); }
+
+  function renderSubject(o) {
+    if (!o || !(o.order_id || o.item)) { els.subject.hidden = true; return; }
+    const parts = [o.order_id ? "Order " + o.order_id : "", o.item || "", o.title || ""].filter(Boolean);
+    els.subject.innerHTML = icon("i-box") + "<span></span>";
+    els.subject.lastChild.textContent = parts.join(" · ");
+    els.subject.hidden = false;
+  }
 
   function setProgress(text) { els.progress.textContent = text; }
   function setTyping(on) {
@@ -219,6 +402,20 @@
     s.appendChild(el("h2", "summary-title", "How the " + escapeHtml(say(n)) + " messages were handled"));
     s.lastChild.id = "summary-title";
     s.appendChild(el("p", "summary-lead", escapeHtml(lead)));
+
+    // How it worked: the path in plain words, from the real responses
+    const howBox = el("div", "summary-block how-block");
+    howBox.appendChild(el("h3", "", "How it worked"));
+    const how = el("ol", "how-list");
+    buildStory(rs).forEach((st) => {
+      const li = el("li", "how-item how-" + st.route);
+      li.innerHTML = '<span class="how-num" aria-hidden="true"></span><p><b></b> <span></span></p>';
+      li.querySelector("b").textContent = st.when + " ·" + (st.lead ? " " + st.lead + "." : "");
+      li.querySelector("p span").textContent = st.text;
+      how.appendChild(li);
+    });
+    howBox.appendChild(how);
+    s.appendChild(howBox);
 
     // Route breakdown
     const grid = el("div", "summary-grid");
@@ -262,8 +459,8 @@
       const b = el("button", "strip-chip chip-" + k, String(i + 1));
       b.type = "button";
       const text = (state.script.messages[i] && state.script.messages[i].text) || "";
-      b.setAttribute("aria-label", "Message " + (i + 1) + ": " + ROUTES[k].label + ". " + text);
-      b.title = (i + 1) + " · " + ROUTES[k].label + (text ? " · " + text : "");
+      b.setAttribute("aria-label", "Message " + (i + 1) + ": " + routeTag(r) + ". " + text);
+      b.title = (i + 1) + " · " + routeTag(r) + (text ? " · " + text : "");
       b.addEventListener("click", () => jumpTo(i + 1));
       li.appendChild(b);
       strip.appendChild(li);
@@ -315,7 +512,8 @@
         const sc = await api.script();
         const msgs = Array.isArray(sc && sc.messages) ? sc.messages.filter((m) => m && (m.text || m.attachment)) : [];
         if (!msgs.length) throw new ApiError("server", 0);
-        state.script = { title: sc.title || "", messages: msgs };
+        state.script = { title: sc.title || "", messages: msgs, order: sc.order || null };
+        renderSubject(state.script.order);
       }
       const total = state.script.messages.length;
       while (state.idx < total) {
@@ -362,32 +560,73 @@
   function tok(used, baseline) {
     return { used, baseline, saved_pct: Math.round(1000 * (1 - used / baseline)) / 10, measured: true, frontier: 0 };
   }
+  // One contract-shaped reply. `steps` are trace step names; `mem` = [summarised, new_summary_this_turn].
+  function mk(route, model, reply, used, baseline, steps, o) {
+    o = o || {};
+    const mem = o.mem || [false, false];
+    const t = tok(used, baseline);
+    const first = {
+      action: model === "quick reply" ? "A quick reply written by code: no AI model needed."
+        : "Handled by the order system from the order's own data and tracking: no AI model needed.",
+      llm1: "Policy search found the relevant clauses and the fast LLM answered, passing the 0.8 confidence check.",
+      llm2: steps.includes("cascade") ? "The fast LLM's draft wasn't good enough, so the frontier LLM rewrote it from the policy."
+        : "Flagged as tricky, so it went straight to the frontier LLM, with only the relevant policy clauses.",
+      human: "This needs a person, so customer care got the chat with a ticket: no AI model used.",
+    }[route] + (mem[1] ? " The summary LLM also shortened the earlier chat." : "");
+    return {
+      reply, route, model_name: model, tokens: t,
+      intent: { label: o.label || "", category: o.category || "", confidence: 0.9, complexity: "simple", signals: o.signals || [] },
+      citations: o.cites || [], ticket_id: o.ticket || null, awaiting: o.awaiting || null, escalated: route === "human",
+      memory: { summarised: mem[0], new_summary_this_turn: mem[1], summary: mem[0] ? "Phone (order 2) arrived cracked; replacement booked." : "", turns: 0 },
+      trace: steps.map((step) => ({ step, detail: (o.detail && o.detail[step]) || "", ms: 4 })),
+      path: first + "\n" + (used ? "Used " + used.toLocaleString("en-IN") : "Used 0") + " tokens instead of ~" +
+        baseline.toLocaleString("en-IN") + " for a naive design (" + Math.round(t.saved_pct) + "% saved).",
+    };
+  }
+  const BASE = ["pii_redaction", "injection_filter", "order_lookup", "intent_classifier", "guardrail_engine"];
+  const RAG = [...BASE, "policy_rag"];
   var MOCK_SCRIPT = {
-    title: "One customer, ten messages",
+    title: "One order, one long chat",
+    order: { order_id: "2", item: "Phone (128 GB)", title: "Arrived damaged" },
     messages: [
-      { text: "Hi, where is my order 1? It was supposed to come yesterday.", attachment: null },
-      { text: "It’s a birthday gift, so I really need it by the weekend. Can you hurry them up?", attachment: null },
-      { text: "Also, my order 2 arrived with a cracked screen.", attachment: null },
-      { text: "Here you go.", attachment: { kind: "photo", name: "cracked-screen.jpg" } },
-      { text: "Can I change the delivery address for order 5 to Andheri West, Mumbai 400053?", attachment: null },
-      { text: "I missed the delivery for order 8, can it come tomorrow?", attachment: null },
-      { text: "Where is my refund for order 7?", attachment: null },
-      { text: "Order 6 is more than a week late. Please just cancel it.", attachment: null },
-      { text: "If a refund goes to UPI and the bank holds it, who do I chase, you or the bank?", attachment: null },
-      { text: "Thanks. One last thing: I was charged a PayLater fee I don’t recognise. Can a person look at it?", attachment: null },
+      { text: "Hi, my order 2 arrived with a cracked screen. Can I still return it?", attachment: null },
+      { text: "Would I get a new phone or my money back?", attachment: null },
+      { text: "A new phone, please.", attachment: null },
+      { text: "Here is the photo.", attachment: { kind: "photo", name: "cracked-screen.jpg" } },
+      { text: "When will the courier pick up the broken one?", attachment: null },
+      { text: "Will the replacement reach me before Monday? I need it for work.", attachment: null },
+      { text: "This is the second time a phone from you has come broken. I’m honestly fed up.", attachment: null },
+      { text: "Will the new one be checked before it ships?", attachment: null },
+      { text: "Can I get something for all this trouble?", attachment: null },
+      { text: "Thank you, that’s all!", attachment: null },
     ],
   };
   var MOCK_REPLIES = [
-    { route: "action", reply: "Your **Bluetooth speaker** (order 1) left the Mumbai hub for Pune on **25 Nov**, and there hasn’t been a scan since. I’ve asked our courier team to check with Delhivery and you’ll get an update by SMS within **24 hours**.", tokens: tok(0, 15620) },
-    { route: "llm1", reply: "I understand, a birthday gift can’t be late. I’ve marked the courier check as **urgent** and noted that you need it **before Saturday**. If it isn’t moving by tomorrow evening, I’ll offer you a replacement or a full refund, whichever you prefer.", tokens: tok(612, 15910) },
-    { route: "action", reply: "I’m sorry your **phone** arrived damaged. Could you send a **photo of the cracked screen**? Once I have it, I’ll book a free replacement pickup straight away.", tokens: tok(0, 16120) },
-    { route: "action", reply: "Thanks, that’s clear. I’ve booked a **free replacement pickup** for **30 Nov** at your Koramangala address. The new phone ships as soon as the old one is collected.", tokens: tok(0, 16380) },
-    { route: "action", reply: "Done. Order 5 hasn’t shipped yet, so I’ve changed the delivery address to **Andheri West, Mumbai 400053**. The delivery date stays **2 Dec**.", tokens: tok(0, 16590) },
-    { route: "action", reply: "No problem. India Post will try order 8 again **tomorrow, 29 Nov**, between **10 am and 6 pm**. You’ll get a text when it’s out for delivery.", tokens: tok(0, 16790) },
-    { route: "action", reply: "Your return for order 7 passed the quality check on **26 Nov**. The refund of **₹1,999** is on its way to your **UPI** account and should arrive by **29 Nov**.", tokens: tok(0, 16980) },
-    { route: "action", reply: "I’m sorry, order 6 has been held at the Jaipur hub for a week. I’ve **cancelled it** and started a **full refund of ₹6,999** to your PayLater account.", tokens: tok(0, 17190) },
-    { route: "llm2", reply: "Once we’ve sent a refund, it’s with your bank. If it hasn’t arrived **2 working days** after the date we gave, share the reference number from this chat with your bank. If they can’t trace it, tell us and we’ll raise it with our payments team.", tokens: tok(1480, 17460) },
-    { route: "human", reply: "That needs a person to look at your account, so I’ve passed this chat to **customer care** with everything you’ve told me. You won’t need to repeat yourself. They usually reply **within 2 hours**.", tokens: tok(0, 17700) },
+    mk("llm1", "fast-model", "I’m sorry your phone arrived damaged. Yes, you can: mobiles can be returned or replaced within **7 days** of delivery, and a phone that arrives damaged is always covered. Yours was delivered on **26 Nov**, so you’re well within the window.",
+      642, 15620, [...RAG, "router", "llm1_answer", "confidence_gate"],
+      { label: "Return policy", category: "Returns", cites: [{ id: "4.1", title: "Return windows by product category" }, { id: "3.7", title: "Damaged or defective product on delivery" }] }),
+    mk("llm1", "fast-model", "Your choice. For a phone that arrived damaged we can send a **free replacement** of the same model, or give you a **full refund of ₹18,999** to your card once the old one is collected.",
+      598, 15910, [...RAG, "router", "llm1_answer", "confidence_gate"],
+      { label: "Replacement or refund", category: "Returns", cites: [{ id: "4.4", title: "Exchange and replacement" }] }),
+    mk("action", "order system", "Of course. Could you send a **photo of the cracked screen**? Once I have it, I’ll book the replacement straight away.",
+      0, 16140, [...BASE, "order_system"], { awaiting: "photo", detail: { order_system: "photo_request" } }),
+    mk("action", "order system", "Thank you for the photo, and I’m really sorry about this. I’ve booked a **free replacement**: the new phone ships as soon as the courier collects the damaged one. Your replacement ID is **RPL-48213**.",
+      0, 16390, ["pii_redaction", "injection_filter", "photo", "order_system"], { detail: { order_system: "replacement → RPL-48213" } }),
+    mk("action", "order system", "Ekart will collect the damaged phone from your Koramangala address on **30 Nov**, between **10 am and 6 pm**. Please keep it in its box if you still have it.",
+      0, 16610, [...BASE, "order_system"], { detail: { order_system: "status" } }),
+    mk("llm1", "fast-model", "The replacement ships from our Bengaluru warehouse the day the old phone is collected, and delivery inside the city usually takes **1 to 2 days**, so it should reach you by **2 Dec**. I can’t promise Monday, but you’ll get a tracking link the moment it ships.",
+      911, 16880, [...RAG, "memory_llm3", "router", "llm1_answer", "confidence_gate"],
+      { label: "Delivery time", category: "Delivery", mem: [true, true], cites: [{ id: "4.3", title: "Reverse pickup enquiry" }] }),
+    mk("llm2", "frontier-model", "I completely understand, and I’m sorry. Getting a broken phone twice is not okay. I’ve noted on your replacement that this is a **repeat problem**, so it gets an extra check before it leaves the warehouse, and I’ve flagged your account so this is treated as a priority.",
+      1486, 17130, [...RAG, "router", "llm2_answer", "confidence_gate"],
+      { label: "Complaint", category: "Delivery", mem: [true, false], signals: ["anger", "repeat_contact"], cites: [{ id: "2.4", title: "Handling angry or upset customers" }] }),
+    mk("llm2", "frontier-model", "Yes. Every replacement phone is powered on and checked for screen and body damage at the warehouse before it’s packed, and the courier checks the box on delivery. If anything looks wrong, you can refuse it at the door.",
+      2104, 17380, [...RAG, "router", "llm1_answer", "cascade", "llm2_answer", "confidence_gate"],
+      { label: "Quality check", category: "Returns", mem: [true, false], cites: [{ id: "4.7", title: "Pickup quality check and rejected returns" }] }),
+    mk("human", "support agent", "I understand, this has been a lot of trouble. Compensation is decided by our customer care team, so I’ve passed this chat to them with everything you’ve told me. Your ticket is **TKT-20931** and they usually reply **within 2 hours**.",
+      0, 17620, [...BASE, "router"], { label: "Compensation request", category: "Compensation", ticket: "TKT-20931", mem: [true, false] }),
+    mk("action", "quick reply", "You’re welcome! I hope the new phone reaches you soon. Take care.",
+      0, 17840, ["pii_redaction", "injection_filter", "quick_reply"], { mem: [true, false] }),
   ];
 
   /* ---------- start ---------- */

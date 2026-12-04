@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Demo conversation · Ship-Assist</title>
-  <meta name="description" content="Watch one customer sort out ten order problems with Ship-Assist in a single chat, then see which part of the system answered each message and how many tokens it took.">
+  <meta name="description" content="One customer, one damaged phone, one long chat with Ship-Assist. See which part of the system answered each message, how it worked and how many tokens it took.">
   <meta name="color-scheme" content="light">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=20261205a">
-  <link rel="stylesheet" href="demo.css?v=20261205a">
+  <link rel="stylesheet" href="styles.css?v=20261206a">
+  <link rel="stylesheet" href="demo.css?v=20261206a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body class="demo-page">
@@ -44,9 +44,9 @@
     <main class="demo-main">
       <div class="demo-col">
         <section class="demo-intro" aria-labelledby="demo-title">
-          <h1 id="demo-title">Demo conversation</h1>
-          <p class="demo-lead">One customer, ten messages, one summary.</p>
-          <p class="demo-sub">A late parcel, a cracked phone with a photo, a new address, a missed delivery, a refund and a cancellation, all in one chat. Every message goes to the real assistant in a fresh session.</p>
+          <h1 id="demo-title">One order, one long chat</h1>
+          <p class="demo-lead">Watch how each message takes the cheapest safe path.</p>
+          <p class="demo-sub">A customer’s phone arrives damaged. Policy questions, a photo, a replacement, a frustrated follow-up and a request for compensation, all in one thread. Every message goes to the real assistant.</p>
           <div class="demo-controls">
             <button type="button" class="btn btn-primary btn-lg" id="play-btn">
               <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="play-label">Play the conversation</span>
@@ -54,6 +54,8 @@
             <p class="demo-progress" id="progress" role="status" aria-live="polite"></p>
           </div>
         </section>
+
+        <p class="thread-subject" id="thread-subject" hidden></p>
 
         <ol class="messages demo-messages" id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Demo conversation"></ol>
 
@@ -71,6 +73,6 @@
     </footer>
   </div>
 
-  <script src="demo.js?v=20261205a" defer></script>
+  <script src="demo.js?v=20261206a" defer></script>
 </body>
 </html>

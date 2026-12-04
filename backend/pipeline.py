@@ -143,8 +143,11 @@ def _sla(ticket: str) -> str:
 
 
 HELP_LINE = "If there's anything else, just reply here and our customer care team will reach out to you."
-_YES_HELP = re.compile(r"^\s*(yes|yeah|yep|yup|y|ok|okay|please|sure|haan|ha|han|still|i still|need help|help|"
-                       r"contact me|call me|connect me)\b|still need help|need (more )?help|not (resolved|solved)", re.I)
+# Accepting the offer of help = a plain "yes" (nothing else said), or clearly asking for a person.
+# "Okay, so it actually arrived broken" carries new information and is handled normally instead.
+_YES_HELP = re.compile(r"^\s*(yes|yeah|yep|yup|y|ok|okay|please|sure|haan|ha|han)( please| pls)?[\s.!]*$|"
+                       r"still need help|need (more )?help|not (resolved|solved)|contact me|call me|connect me|"
+                       r"talk to (someone|a person|a human|customer care)", re.I)
 
 
 def soft_fallback(order: dict | None, decision: GuardrailDecision, first_turn: bool) -> str:
@@ -449,6 +452,8 @@ async def handle(session_id: str, message: str, *, explore: bool = False,
             return finish(sc["reply"], "action", "order system", intent_pub, 1.0, [], awaiting=sc.get("awaiting"))
 
     # 5b. routine in-policy requests are DONE by the order system, confirmed by code: no model, 0 tokens
+    if order and order.get("scenario") and decision.auto_action and decision.auto_action["kind"] != "cancel_order":
+        decision.auto_action = None          # demo scenarios run their own photo-first flow
     if decision.auto_action and order and not decision.requires_human:
         ref = apply_action(order, decision.auto_action["kind"], commit=not explore, overrides=s.order_overrides)
         reply, cites = action_reply(decision.auto_action, order, ref, first_turn)
