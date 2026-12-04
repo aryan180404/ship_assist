@@ -5,6 +5,7 @@
   --r-action-soft: oklch(0.88 0.034 104);
   --r-fallback: oklch(0.42 0.09 240);
   --r-fallback-soft: oklch(0.91 0.03 240);
+  --r-summary: oklch(0.5 0.09 200);
   --ease-out: cubic-bezier(.22, 1, .36, 1);
 }
 
@@ -57,6 +58,26 @@ body.demo-page { height: auto; min-height: 100%; overflow: auto; overflow-x: hid
 .demo-progress:empty { display: none; }
 
 .demo-messages:empty { display: none; }
+
+/* Thread subject: the one order this whole chat is about */
+.thread-subject {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 20px; padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px; font-weight: 500; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.thread-subject[hidden] { display: none; }
+.thread-subject .icon { width: 18px; height: 18px; flex: none; color: var(--ink-2); }
+
+/* Quiet one-line route tag under each bot reply */
+.route-tag {
+  display: flex; align-items: center; gap: 7px;
+  margin: 6px 0 0 2px;
+  font-size: 12px; line-height: 1.35; color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.route-tag .rdot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
 
 /* Photo placeholder inside a user bubble */
 .photo-tile {
@@ -130,6 +151,31 @@ body.demo-page { height: auto; min-height: 100%; overflow: auto; overflow-x: hid
 .rdot-llm2 { background: var(--r-llm2); }
 .rdot-fallback { background: var(--r-fallback); }
 .rdot-human { background: var(--r-human); }
+.rdot-summary { background: var(--r-summary); }
+
+/* How it worked: plain-words timeline */
+.how-block { margin-bottom: 24px; }
+.how-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: how; }
+.how-item {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: start;
+  counter-increment: how;
+}
+.how-num {
+  width: 24px; height: 24px; border-radius: 7px;
+  display: grid; place-items: center;
+  font: 600 12px/1 var(--font); font-variant-numeric: tabular-nums;
+  background: var(--surface-2); color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.how-num::before { content: counter(how); }
+.how-action .how-num { background: var(--r-action); color: var(--user-ink); box-shadow: none; }
+.how-llm1 .how-num { background: var(--r-llm1-soft); color: var(--r-llm1); }
+.how-llm2 .how-num { background: var(--r-llm2-soft); color: var(--r-llm2); }
+.how-human .how-num { background: var(--r-human-soft); color: oklch(0.42 0.11 55); }
+.how-fallback .how-num { background: var(--r-fallback-soft); color: var(--r-fallback); }
+.how-summary .how-num { background: oklch(0.92 0.03 200); color: var(--r-summary); }
+.how-item p { margin: 2px 0 0; max-width: 64ch; color: var(--ink-2); text-wrap: pretty; }
+.how-item b { font-weight: 600; color: var(--ink); }
 
 .saved-line { margin: 0 0 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .saved-pct { font: 600 40px/1 var(--font); letter-spacing: -0.03em; color: oklch(0.42 0.11 150); font-variant-numeric: tabular-nums; }

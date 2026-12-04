@@ -231,6 +231,11 @@ class GuardrailDecision:
         return d
 
 
+# a real request to DO something (not a question about how it works)
+ACTION_REQUEST = re.compile(r"\b(i (want|need|would like|'d like) (to )?(return|replace|exchange|a (return|replacement|refund|pickup))|"
+                            r"please (return|replace|exchange|book|arrange|refund|pick)|book (a |the )?(pickup|return|replacement)|"
+                            r"arrange (a |the )?(pickup|return|replacement)|replace it|return it|exchange it|start (a|the) return|"
+                            r"want (a|my) (refund|money back))\b", re.I)
 CANCEL_WORDS = re.compile(r"\b(cancel\w*|don't want (it|this)|do not want (it|this)|not needed)\b", re.I)
 REFUND_WORDS = re.compile(r"\b(refund|money back|paisa wapas|paise wapas|return (my|the) money|reimburse)", re.I)
 REFUND_INFO = re.compile(r"\b(how (long|many days|much time)|when (will|do|does|would)|timeline|how does|"
@@ -381,8 +386,12 @@ def decide(*, group: str, label: str, text: str, order: dict[str, Any] | None,
         if rc.days_since_delivery is None:
             d.facts.append(rc.note)
             d.action = "explain_refuse_or_return"
-        elif rc.eligible:
+        elif rc.eligible and ACTION_REQUEST.search(text):
             act("book_pickup", replacement=rc.replacement_only, timeline=timeline, window=rc.window_days)
+        elif rc.eligible:
+            d.facts.append(f"Eligible: inside the {rc.window_days}-day {'replacement' if rc.replacement_only else 'return'} "
+                           "window. The customer only asked a question, so explain; book nothing unless they ask.")
+            d.action = "explain_return_options"
         else:
             d.facts.append(f"Outside the {rc.window_days}-day return window ({order['product_category']}): "
                            "warranty or service centre options apply (RET-4.8)")

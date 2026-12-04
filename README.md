@@ -10,7 +10,8 @@ customer-care dataset. Three LLMs behind an intent router and a 0.8 confidence g
 | Backend (FastAPI) | `backend/` |
 | Chat UI | `frontend/` → http://127.0.0.1:8000/ |
 | How it works (route explorer, token savings, demo orders) | `frontend/architecture.html` → http://127.0.0.1:8000/architecture.html |
-| Demo conversation (10 messages played live, one summary) | `frontend/demo.html` → http://127.0.0.1:8000/demo.html |
+| Demo conversation (one order, one long thread, "How it worked" summary) | `frontend/demo.html` → http://127.0.0.1:8000/demo.html |
+| Use cases (what it can handle, with tap-to-try examples) | `frontend/usecases.html` → http://127.0.0.1:8000/usecases.html |
 | Architecture deck | `deck/` → http://127.0.0.1:8000/deck/ (also opens from the chat header) |
 | Architecture notes | `docs/ARCHITECTURE.md`, `docs/architecture.svg` |
 | Knowledge graph (graphify) | `graphify-out/` |

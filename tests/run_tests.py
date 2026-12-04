@@ -252,9 +252,21 @@ async def test_demo_scenarios() -> None:
     from datetime import date
     check("parse 'tomorrow' / '1 December' / 'monday'", parse_day("can it come tomorrow") == date(2026, 11, 29)
           and parse_day("move it to 1 December") == date(2026, 12, 1) and parse_day("monday please") == date(2026, 11, 30))
+    tour = [  # one message per scenario (the old ten-order tour)
+        ("Hi! Where is my order 1? It was supposed to come yesterday.", None),
+        ("Also, my order 2 arrived with a cracked screen.", None),
+        ("Here is the photo.", {"kind": "photo", "name": "cracked-screen.jpg"}),
+        ("Can I change the delivery address for order 5 to Andheri West, Mumbai 400053?", None),
+        ("I missed the delivery for order 8, can it come tomorrow?", None),
+        ("Where is my refund for order 7?", None),
+        ("How many days do I have to return clothes?", None),
+        ("Order 6 is more than a week late. Please cancel it.", None),
+        ("Can I get something for all this trouble?", None),
+        ("Thank you, that's all!", None),
+    ]
     rs = []
-    for msg in DEMO_SCRIPT["messages"]:
-        rs.append(await handle("demo-t", msg["text"], attachment=msg["attachment"]))
+    for text, att in tour:
+        rs.append(await handle("demo-t", text, attachment=att))
     routes = [r["route"] for r in rs]
     check("order 1 stuck in transit -> follow-up with the courier (FU-)", routes[0] == "action" and "FU-" in rs[0]["reply"])
     check("order 2 damaged -> asks for a photo first", routes[1] == "action" and rs[1]["awaiting"] == "photo")
@@ -272,6 +284,25 @@ async def test_demo_scenarios() -> None:
     check("at least 7 of 10 solved without a person or an LLM", routes.count("action") >= 7, str(routes))
     r = await handle("demo-u", "Here is the photo.", attachment={"kind": "photo", "name": "x.jpg"})
     check("photo with no order -> asks which order", r["awaiting"] == "order")
+
+    print("one-order demo thread (/api/demo-script)")
+    SESSIONS.clear()
+    th = []
+    for msg in DEMO_SCRIPT["messages"]:
+        th.append(await handle("thread-t", msg["text"], attachment=msg["attachment"]))
+    rt = [r["route"] for r in th]
+    steps = [{t["step"] for t in r["trace"]} for r in th]
+    check("thread is about one order (order 2)", DEMO_SCRIPT.get("order", {}).get("order_id") == "2")
+    check("policy questions use RAG (no booking on a question)", "policy_rag" in steps[0] and "policy_rag" in steps[1]
+          and rt[0] != "action" and rt[1] != "action", str(rt[:2]))
+    check("damage -> photo request, photo -> replacement (order system)", rt[2] == "action" and th[2]["awaiting"] == "photo"
+          and rt[3] == "action" and "RP-" in th[3]["reply"])
+    check("only ONE replacement booked in the whole thread", sum("RP-" in r["reply"] for r in th) == 1)
+    check("frustrated message escalates (frontier LLM or a person)", "anger" in th[5]["intent"]["signals"]
+          and rt[5] in {"llm2", "human", "fallback"}, rt[5])
+    check("summary LLM ran once the chat got long", any("memory_llm3" in st for st in steps[4:]))
+    check("compensation -> customer care", rt[7] == "human")
+    check("thanks -> quick reply", rt[9] == "action" and th[9]["tokens"]["used"] == 0)
 
 
 def main() -> None:

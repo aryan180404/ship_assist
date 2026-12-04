@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>What Ship-Assist can help with</title>
+  <meta name="description" content="The kinds of order questions Ship-Assist handles: tracking, delivery changes, damaged items, refunds, cancellations, policy questions, and when a person steps in.">
+  <meta name="color-scheme" content="light">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=20261206a">
+  <link rel="stylesheet" href="usecases.css?v=20261206a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body class="uc">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 9.8V19h11V9.8"/><path d="M10 19v-5h4v5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="m9.5 15 2 2 3.5-3.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5a1.5 1.5 0 0 1 1.5-1.5h2.3L9.3 5h5.4l1.5 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.3"/></symbol>
+    <symbol id="i-refund" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/><path d="M10 9.5h4.5M10 12h4.5M11 9.5c2.8 0 2.8 4.5 0 4.5h-.5l3.5 3"/></symbol>
+    <symbol id="i-cancel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4 3.5V16H5.5A1.5 1.5 0 0 1 4 14.5v-8A1.5 1.5 0 0 1 5.5 5z"/><path d="M12 8v3.2M12 13.4v.1"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6z"/><path d="m9.2 12 2 2 3.6-3.8"/></symbol>
+  </svg>
+
+  <header class="topbar uc-topbar">
+    <a class="brand" href="/" aria-label="Ship-Assist chat">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-box"/></svg></span>
+      <span class="brand-text"><span class="brand-name">Ship-Assist</span><span class="brand-sub">Use cases</span></span>
+    </a>
+    <nav class="topbar-actions" aria-label="Page">
+      <a class="btn btn-outline" href="/" aria-label="Home (the chat)">
+        <svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span>
+      </a>
+      <a class="btn btn-primary" href="/">
+        <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="btn-label-long">Try the assistant</span><span class="btn-label-short">Try it</span>
+      </a>
+    </nav>
+  </header>
+
+  <main class="uc-main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">What Ship-Assist can help with</h1>
+        <p class="lead">Ask about any order in your own words. Tap a question below to try it in the chat.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="/"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Try it</span></a>
+          <a class="btn btn-outline btn-lg" href="/demo.html"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Watch a demo chat</span></a>
+        </div>
+      </div>
+      <ul class="who" aria-label="Who answers">
+        <li class="who-row who-action"><span class="tag tag-action">Order system</span><span>Reads your order directly. Instant, 0 tokens.</span></li>
+        <li class="who-row"><span class="tag tag-llm1">Fast LLM</span><span>Everyday questions, from the policy.</span></li>
+        <li class="who-row"><span class="tag tag-llm2">Frontier LLM</span><span>Upset or tangled messages.</span></li>
+        <li class="who-row"><span class="tag tag-human">Customer care</span><span>A person decides.</span></li>
+      </ul>
+    </section>
+
+    <section class="group group-action" aria-labelledby="g1-title">
+      <div class="group-head">
+        <h2 id="g1-title">Sorted straight from your order</h2>
+        <span class="tag tag-action">Order system · 0 tokens</span>
+      </div>
+      <ul class="cases cases-action">
+        <li class="case case-lead">
+          <svg class="case-icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          <h3>Track an order</h3>
+          <p>Shares the latest scan, and asks the courier team to check if it’s stuck.</p>
+          <a class="ask" href="/?q=Where%20is%20my%20order%201%3F"><span>“Where is my order 1?”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+        <li class="case">
+          <svg class="case-icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <h3>Delivery changes</h3>
+          <p>Change the address, reschedule a delivery or move a return pickup.</p>
+          <a class="ask" href="/?q=Can%20order%208%20come%20tomorrow%3F"><span>“Can order 8 come tomorrow?”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+        <li class="case">
+          <svg class="case-icon" aria-hidden="true"><use href="#i-camera"/></svg>
+          <h3>Damaged, wrong or missing</h3>
+          <p>Asks for a photo, then books a replacement, an exchange or a check.</p>
+          <a class="ask" href="/?q=My%20order%202%20arrived%20damaged"><span>“My order 2 arrived damaged”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+        <li class="case">
+          <svg class="case-icon" aria-hidden="true"><use href="#i-refund"/></svg>
+          <h3>Returns and refunds</h3>
+          <p>Gives the exact date your refund lands, or books a return pickup.</p>
+          <a class="ask" href="/?q=Where%20is%20my%20refund%20for%20order%207%3F"><span>“Where is my refund for order 7?”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+        <li class="case">
+          <svg class="case-icon" aria-hidden="true"><use href="#i-cancel"/></svg>
+          <h3>Cancellations</h3>
+          <p>Cancels orders that haven’t shipped yet, or are very late.</p>
+          <a class="ask" href="/?q=Please%20cancel%20order%205"><span>“Please cancel order 5”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="g2-title">
+      <div class="group-head">
+        <h2 id="g2-title">When it takes more thought</h2>
+      </div>
+      <ul class="cases cases-more">
+        <li class="case case-llm1">
+          <span class="tag tag-llm1">Fast LLM</span>
+          <svg class="case-icon" aria-hidden="true"><use href="#i-doc"/></svg>
+          <h3>Policy questions</h3>
+          <p>Return windows, warranty, payments and SuperCoins, answered from the company policy.</p>
+          <a class="ask" href="/?q=How%20long%20can%20I%20return%20clothes%3F"><span>“How long can I return clothes?”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+        <li class="case case-llm2">
+          <span class="tag tag-llm2">Frontier LLM</span>
+          <svg class="case-icon" aria-hidden="true"><use href="#i-spark"/></svg>
+          <h3>Tricky or upset messages</h3>
+          <p>Angry messages, several problems at once, or a high-value order get the strongest model.</p>
+          <a class="ask" href="/?q=This%20is%20the%20second%20broken%20phone%2C%20I%27m%20really%20upset"><span>“This is the second broken phone, I’m really upset”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+        <li class="case case-human">
+          <span class="tag tag-human">Customer care</span>
+          <svg class="case-icon" aria-hidden="true"><use href="#i-person"/></svg>
+          <h3>Things a person decides</h3>
+          <p>Compensation, fraud, bank details for cash-on-delivery refunds, or simply asking for a person.</p>
+          <a class="ask" href="/?q=Can%20I%20get%20something%20for%20the%20trouble%3F"><span>“Can I get something for the trouble?”</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></a>
+        </li>
+      </ul>
+    </section>
+
+    <p class="wont">
+      <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+      <span><b>What it won’t do:</b> ask for your OTP, CVV or passwords, hand out money on its own, or guess a delivery date.</span>
+    </p>
+  </main>
+
+  <footer class="about uc-foot">
+    <p>Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal<span class="sr-only"> (opens in a new tab)</span></a></p>
+  </footer>
+</body>
+</html>
