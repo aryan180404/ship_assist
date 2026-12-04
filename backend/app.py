@@ -31,6 +31,7 @@ class ChatIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=4000)
     explore: bool = False   # architecture-page what-if run: no ledger commits, no cache
+    attachment: dict | None = None   # {'kind': 'photo', 'name': ...}; the image itself is never uploaded
 
 
 class ResetIn(BaseModel):
@@ -39,7 +40,7 @@ class ResetIn(BaseModel):
 
 @app.post("/api/chat")
 async def chat(body: ChatIn):
-    return await handle(body.session_id, body.message, explore=body.explore)
+    return await handle(body.session_id, body.message, explore=body.explore, attachment=body.attachment)
 
 
 @app.post("/api/reset")
@@ -86,6 +87,12 @@ async def stats():
     return {**STATS, "saved_pct": round(100 * (1 - STATS["used"] / b), 1) if b else 0.0,
             "llm1_model": settings.llm1_model, "frontier_model": settings.frontier_model,
             "llm3_model": settings.llm3_model, "mode": settings.mode}
+
+
+@app.get("/api/demo-script")
+async def demo_script():
+    from .scenarios import DEMO_SCRIPT
+    return DEMO_SCRIPT
 
 
 @app.get("/api/orders/sample")

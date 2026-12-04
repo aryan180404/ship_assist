@@ -1,5 +1,5 @@
 {
-  "0": "config.py",
+  "0": "demo.js",
   "1": "rag.py",
   "2": "intent.py",
   "3": "build_data.py",
@@ -20,11 +20,14 @@
   "18": "9. Account, App and Membership",
   "19": "Shopzilla Ship-Assist — shared build contract (all sub-agents follow this)",
   "20": "10. Fraud, Security and Identity",
-  "21": "guardrails.py",
+  "21": "orders.py",
   "22": "arch.js",
   "23": "1. Company Overview, Values and Service Levels",
   "24": "7. Cancellation",
   "25": "2. Tone and Common Language",
   "26": "Ship-Assist — Shopzilla shipping support AI",
-  "27": "tests/__init__.py"
+  "27": "tests/__init__.py",
+  "28": "Contract v2: demo scenarios, photos, path summary, demo conversation",
+  "29": "13. Promise Matrix",
+  "30": "date"
 }

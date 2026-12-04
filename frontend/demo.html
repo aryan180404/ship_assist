@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Demo conversation · Ship-Assist</title>
+  <meta name="description" content="Watch one customer sort out ten order problems with Ship-Assist in a single chat, then see which part of the system answered each message and how many tokens it took.">
+  <meta name="color-scheme" content="light">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css?v=20261205a">
+  <link rel="stylesheet" href="demo.css?v=20261205a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body class="demo-page">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 9.8V19h11V9.8"/><path d="M10 19v-5h4v5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></symbol>
+  </svg>
+
+  <div class="page">
+    <header class="topbar page-topbar">
+      <a class="brand" href="/" aria-label="Ship-Assist chat">
+        <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-box"/></svg></span>
+        <span class="brand-text"><span class="brand-name">Ship-Assist</span><span class="brand-sub">Demo conversation</span></span>
+      </a>
+      <nav class="topbar-actions" aria-label="Page">
+        <a class="btn btn-outline" href="/">
+          <svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span>
+        </a>
+        <a class="btn btn-primary" href="/">
+          <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span class="btn-label-long">Try it yourself</span><span class="btn-label-short">Try it</span>
+        </a>
+      </nav>
+    </header>
+
+    <main class="demo-main">
+      <div class="demo-col">
+        <section class="demo-intro" aria-labelledby="demo-title">
+          <h1 id="demo-title">Demo conversation</h1>
+          <p class="demo-lead">One customer, ten messages, one summary.</p>
+          <p class="demo-sub">A late parcel, a cracked phone with a photo, a new address, a missed delivery, a refund and a cancellation, all in one chat. Every message goes to the real assistant in a fresh session.</p>
+          <div class="demo-controls">
+            <button type="button" class="btn btn-primary btn-lg" id="play-btn">
+              <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="play-label">Play the conversation</span>
+            </button>
+            <p class="demo-progress" id="progress" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <ol class="messages demo-messages" id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Demo conversation"></ol>
+
+        <div class="typing" id="typing" hidden>
+          <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="typing-text">Ship-Assist is looking into it</span>
+        </div>
+
+        <section class="summary card" id="summary" aria-labelledby="summary-title" tabindex="-1" hidden></section>
+      </div>
+    </main>
+
+    <footer class="about demo-footer">
+      <p>Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal</a><span id="mock-flag" hidden> · sample replies (mock mode)</span></p>
+    </footer>
+  </div>
+
+  <script src="demo.js?v=20261205a" defer></script>
+</body>
+</html>

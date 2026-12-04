@@ -352,86 +352,29 @@ kbd {
 .why-toggle .icon { width: 14px; height: 14px; transition: transform 200ms var(--ease); }
 .why[open] .why-toggle .icon { transform: rotate(90deg); }
 
-.route {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 2px 8px; border-radius: 999px;
-  font-weight: 600; font-size: 12px;
-  white-space: nowrap;
-}
-.route::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.route-llm1 { background: var(--r-llm1-soft); color: var(--r-llm1); }
-.route-llm2 { background: var(--r-llm2-soft); color: var(--r-llm2); }
-.route-human { background: var(--r-human-soft); color: var(--r-human); }
+.why-body { padding: 2px 16px 12px; display: grid; gap: 4px; }
+.why-path { margin: 0; display: grid; gap: 1px; font-size: 13.5px; line-height: 1.45; color: var(--ink); max-width: 70ch; }
+.why-tokens { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
-.model { font-family: var(--mono); font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
-.sum-sep { width: 1px; height: 14px; background: var(--line-strong); }
-.tag {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; color: var(--ink-2); white-space: nowrap;
-}
-.tag .icon { width: 13px; height: 13px; }
-
-/* Confidence meter */
-.meter { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.meter-track {
-  position: relative; width: 56px; height: 6px; border-radius: 3px;
-  background: var(--surface-3);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.meter-fill {
-  position: absolute; inset: 0; border-radius: 3px;
-  transform-origin: left center;
-  background: var(--ok);
-}
-.meter.is-low .meter-fill { background: var(--warn); }
-.meter-gate {
-  position: absolute; top: -3px; bottom: -3px; left: 80%;
-  width: 2px; margin-left: -1px; border-radius: 1px;
-  background: var(--ink);
-}
-.meter-value { font: 500 12px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
-.meter-lg .meter-track { width: 160px; height: 8px; }
-.meter-lg .meter-gate { top: -4px; bottom: -4px; }
-
-.why-body { padding: 4px 16px 14px; display: grid; gap: 12px; }
-.why-grid {
-  display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px;
-  margin: 0; align-items: baseline;
-}
-.why-grid dt { color: var(--ink-3); font-size: 12px; }
-.why-grid dd { margin: 0; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
-.why-grid .sub { color: var(--ink-3); }
-.gate-note { color: var(--ink-3); font-size: 11.5px; margin-left: 4px; }
-
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.cite {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 2px 8px 2px 6px;
-  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-size: 12px; max-width: 100%;
-}
-.cite b { font: 500 11.5px var(--mono); color: var(--accent); white-space: nowrap; }
-.cite span { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.signals { color: var(--ink-3); font-size: 12px; }
-.memory-note { color: var(--ink-2); }
-.memory-note q { color: var(--ink-3); font-style: italic; quotes: none; }
-
-.trace { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+/* Technical trace: present for the curious, quiet for everyone else */
+.trace { margin-top: 6px; }
 .trace > summary {
-  cursor: pointer; padding: 6px 10px;
-  font-weight: 500; color: var(--ink-2);
-  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; padding: 4px 0;
+  width: fit-content;
+  font-size: 12px; font-weight: 400; color: var(--ink-3);
+  display: flex; align-items: center; gap: 5px;
   list-style: none;
+  border-radius: 4px;
 }
 .trace > summary::-webkit-details-marker { display: none; }
-.trace > summary .icon { width: 13px; height: 13px; transition: transform 200ms var(--ease); }
+@media (hover: hover) and (pointer: fine) { .trace > summary:hover { color: var(--ink-2); } }
+.trace > summary .icon { width: 12px; height: 12px; transition: transform 200ms var(--ease); }
 .trace[open] > summary .icon { transform: rotate(90deg); }
-.trace > summary .ms-total { margin-left: auto; font: 11.5px var(--mono); color: var(--ink-3); }
-.trace-list { list-style: none; margin: 0; padding: 0 10px 8px; counter-reset: step; }
+.trace > summary .ms-total { margin-left: 6px; font: 11.5px var(--mono); color: var(--ink-3); }
+.trace-list { list-style: none; margin: 2px 0 0; padding: 0; counter-reset: step; font-size: 12px; }
 .trace-list li {
   display: grid; grid-template-columns: 1.4em minmax(7rem, 11rem) 1fr auto; gap: 10px;
-  padding: 6px 0; border-top: 1px solid var(--line);
+  padding: 5px 0; border-top: 1px solid var(--line);
   align-items: baseline;
 }
 .trace-list li::before { counter-increment: step; content: counter(step); font: 11px var(--mono); color: var(--ink-3); }
@@ -615,12 +558,6 @@ kbd {
   .typing-dots i { opacity: .7; }
 }
 
-/* ---------- demo-order help + token note */
-.orders-help { margin-left: 4px; font-size: 12px; color: var(--ink-3); }
-.orders-help:hover { color: var(--accent); }
-.tokens-note b { font-variant-numeric: tabular-nums; font-weight: 600; }
-.tokens-saved { color: oklch(0.45 0.12 150); font-weight: 600; }
-:root[data-theme="dark"] .tokens-saved { color: var(--ok); }
 
 
 /* ---------- floating demo-order menu (under New chat; only before the chat starts) */
@@ -636,28 +573,18 @@ kbd {
 .demo-menu-head { margin: 4px 6px 8px; font-size: 12.5px; color: var(--ink-2); }
 .demo-list { display: grid; gap: 2px; }
 .demo-item {
-  display: grid; gap: 2px; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
+  display: grid; gap: 3px; width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 8px;
   background: transparent; cursor: pointer; transition: background-color 150ms var(--ease), transform 90ms var(--ease);
 }
 .demo-item:active { transform: translateY(1px) scale(0.985); }
 .demo-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .demo-item:hover { background: var(--accent-soft); } }
-.demo-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.demo-id { font: 500 12px var(--mono); color: var(--ink-2); letter-spacing: .01em; }
-.demo-expect { font-size: 12px; color: var(--accent); }
 .demo-scenario { font-size: 14px; font-weight: 500; color: var(--ink); }
-.demo-meta { font-size: 12px; color: var(--ink-3); }
-
-/* reply panel: plain-language chips */
-.ref-chip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12.5px;
-  background: var(--surface-3); color: var(--ink); }
-.tag-saved { color: oklch(0.42 0.11 150); font-weight: 500; }
-.route-rule { background: var(--surface-3); color: var(--ink-2); }
+.demo-desc { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 
 @media (max-width: 720px) {
   .demo-float { top: calc(var(--topbar-h, 55px) + 8px); right: 16px; }
   .demo-float .btn span { font-size: 13px; }
-  .tag-saved { display: none; }
 }
 
 /* ---------- phone */
@@ -676,3 +603,70 @@ kbd {
 
 .status[hidden] { display: none; }
 .why > summary { justify-content: flex-end; }
+
+/* ---------- photo attach (shown locally, never uploaded) */
+.attach-wrap { position: relative; flex: none; display: grid; }
+.attach {
+  display: grid; place-items: center;
+  width: 38px; height: 38px; border-radius: 9px;
+  border: 1px solid transparent; background: transparent; color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), box-shadow 200ms var(--ease), transform 90ms var(--ease);
+}
+.attach .icon { width: 20px; height: 20px; }
+.attach:active { transform: translateY(1px) scale(0.985); }
+@media (hover: hover) and (pointer: fine) { .attach:hover { background: var(--surface-2); color: var(--ink); } }
+.attach[aria-pressed="true"] { color: var(--accent); }
+
+/* the bot asked for a photo: a soft lilac ring and a small label, until one is sent */
+.attach-wrap.is-awaiting .attach {
+  color: var(--ink);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-line);
+}
+.attach-tip {
+  position: absolute; right: 0; bottom: calc(100% + 10px);
+  padding: 5px 9px; border-radius: 7px;
+  background: var(--ink); color: var(--user-ink);
+  font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  opacity: 0; transform: translateY(3px);
+  transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+  visibility: hidden;
+}
+.attach-tip::after {
+  content: ""; position: absolute; top: 100%; right: 14px;
+  border: 5px solid transparent; border-top-color: var(--ink);
+}
+.attach-wrap.is-awaiting .attach-tip { opacity: 1; transform: none; visibility: visible; }
+.attach-wrap.is-awaiting:has(.attach[aria-pressed="true"]) .attach-tip { opacity: 0; visibility: hidden; }
+
+.attach-preview {
+  display: flex; align-items: center; gap: 10px;
+  width: fit-content; max-width: 100%;
+  margin-bottom: 8px; padding: 5px 5px 5px 5px;
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  background: var(--surface);
+}
+.attach-preview[hidden] { display: none; }
+.attach-preview img { width: 44px; height: 44px; border-radius: 7px; object-fit: cover; flex: none; background: var(--surface-3); }
+.attach-name { min-width: 0; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 22ch; }
+.attach-remove {
+  display: grid; place-items: center; flex: none;
+  width: 32px; height: 32px; border-radius: 7px; border: 0;
+  background: transparent; color: var(--ink-2); cursor: pointer;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+}
+.attach-remove .icon { width: 16px; height: 16px; }
+@media (hover: hover) and (pointer: fine) { .attach-remove:hover { background: var(--surface-2); color: var(--ink); } }
+
+.msg-user .bubble.has-photo { padding: 5px; display: flex; flex-direction: column; gap: 6px; width: min(230px, 85%); }
+.bubble-photo { display: block; width: 100%; height: auto; max-height: 240px; border-radius: 10px; object-fit: cover; }
+.bubble.has-photo .bubble-text { padding: 0 9px 5px; }
+
+/* the phone header holds four icon buttons; New chat drops its label first */
+@media (max-width: 400px) {
+  #new-chat-btn { width: 36px; padding: 0; justify-content: center; }
+  .new-chat-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

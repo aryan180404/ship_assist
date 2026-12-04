@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-03T11:13:02.783Z",
         "reason": "Claude verified 2026-12-03: flagged items are .facts / .savers columns separated by 1px hairline rules; text sits 16-18px from every drawn line (screenshots at 1440 and 390); no bottom boundary exists."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "frontend/demo.html"
+        ],
+        "createdAt": "2026-12-04T04:44:53.058Z",
+        "reason": "Claude verified 2026-12-05: the only pulse on demo.html is the typing indicator, shown only while a real /api/chat request is in flight (genuinely live), hidden otherwise"
       }
     ]
   }

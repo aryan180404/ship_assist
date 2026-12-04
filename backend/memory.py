@@ -35,6 +35,8 @@ class Session:
     prior_labels: list[str] = field(default_factory=list)
     tickets: list[str] = field(default_factory=list)
     help_offered: bool = False      # last reply said: reply here if you still need help
+    awaiting: dict | None = None    # e.g. {'order_id': '2', 'what': 'photo'} after the bot asked for something
+    scenario_state: dict = field(default_factory=dict)   # per demo order: refs already issued, etc.
     order_overrides: dict = field(default_factory=dict)   # order_id -> status changed by an action in THIS chat
 
     @property
