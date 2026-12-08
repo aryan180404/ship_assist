@@ -9,7 +9,7 @@
 | 1 | PII redaction | `guardrails.redact_pii` | card, phone, OTP, Aadhaar, PAN, UPI, email masked before any LLM or log; order UUIDs and ₹ amounts preserved |
 | 2 | Prompt-injection filter | `guardrails.detect_injection` | refusal citing BOT-12.6, no model call |
 | 3 | Order lookup tool | `orders.py` | UUID or ≥8-hex prefix → `data/orders.json`; sticky per session; injected as VERIFIED ORDER DATA (logged-in session ⇒ verified per FRD-10.2) |
-| 4 | Intent | `intent.py` + `semantic_intent.py` | TF-IDF+LogReg ⊕ MiniLM kNN (50/50) over ~60 dataset sub-categories → if < 0.8, hierarchical backoff to policy group when sibling mass ≥ 0.8 → else Summary LLM zero-shot → else `unclear` |
+| 4 | Intent | `intent.py` + `semantic_intent.py` | TF-IDF+LogReg ⊕ MiniLM kNN (50/50) over 59 dataset sub-categories → if < 0.8, hierarchical backoff to policy group when sibling mass ≥ 0.8 → else Summary LLM zero-shot → else `unclear` |
 | 5 | Complexity signals | `intent.complexity` | multi-intent, anger, legal, fraud, safety, harassment, human request, sensitive data, value > ₹25k, repeat contact, CSAT-mined risk prior, long message |
 | 6 | Guardrail engine + order system | `guardrails.decide`, `orders.apply_action` | runs **once per turn**; does routine actions itself (cancel unshipped / 7+ day late orders, book return or replacement pickups, refund status), confirmed by code with 0 tokens; never grants compensation; a person for compensation, COD/overdue/repeat refunds, fraud, legal, safety |
 | 7 | Policy RAG | `rag.py` | clause chunks from `guidelines.md`; BM25 + MiniLM → RRF(k=60) → ×1.25 intent-group boost → pinned guardrail clauses; fixed-scale relevance (calibrated cosine + saturating BM25) |
@@ -32,6 +32,6 @@
 - `intent_train.json`: utterances synthesised from the dataset's sub-category taxonomy (templates × slots, Hinglish, typos).
 
 ## Measured (offline, `python -m tests.run_tests`)
-- 42/42 checks pass (guardrail math, PII, injection, routing, anger→Frontier LLM, memory window, mocked live Groq path, Groq-only endpoint check).
-- Intent on hand-written paraphrases (group level): TF-IDF 0.80 → blend 0.90. Template-derived held-out accuracy (0.98–1.0) is optimistic.
+- 69/69 checks pass (guardrail math, PII, injection, routing, anger→Frontier LLM, memory window, mocked live Groq path, Groq-only endpoint check).
+- Intent on hand-written paraphrases (group level): TF-IDF 0.80 → blend 0.90 (20 paraphrases; the blend needs MiniLM, which the slim Vercel build omits, so the live site runs the 0.80 path). Template-derived held-out accuracy (0.98–1.0) is optimistic.
 - Live LLM paths are implemented but untested until API keys are provided.

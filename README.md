@@ -37,7 +37,7 @@ Tests (offline, no keys): `python -m tests.run_tests`
 1. **PII redaction** (card, phone, OTP, Aadhaar, PAN, UPI, email) before anything reaches an LLM or the log
 2. **Prompt-injection filter** → refusal citing BOT-12.6
 3. **Order lookup tool** (`data/orders.json`, sampled from the dataset) → VERIFIED ORDER DATA block
-4. **Intent**: TF-IDF+LogReg ⊕ MiniLM kNN blend over 60 dataset sub-categories → hierarchical group backoff
+4. **Intent**: TF-IDF+LogReg ⊕ MiniLM kNN blend over 59 dataset sub-categories → hierarchical group backoff
    → Summary LLM zero-shot fallback when < 0.8 → else `unclear` (→ Frontier LLM). Complexity signals: multi-intent, anger,
    legal, fraud, safety, human request, value > ₹25k, repeat contact, CSAT-mined risk prior
 5. **Guardrail engine** (code, computed once per turn): no compensation from the bot (any request → a person);
@@ -51,7 +51,9 @@ Tests (offline, no keys): `python -m tests.run_tests`
 10. **Output validator** strips unauthorised ₹ amounts, refund promises, credential requests
 11. **Confidence** = .35 self + .35 groundedness + .2 retrieval + .1 intent; **< 0.8** after both LLMs: verified order facts + "reply if you still need help" (a person joins only on reply). Before that, Fast LLM → Frontier LLM (draft + critique).
 
-Measured (offline test suite): 42/42 checks pass (incl. mocked live Groq path); intent accuracy on hand-written paraphrases 0.80 (TF-IDF) → 0.90 (blend).
+Measured (offline test suite, `python -m tests.run_tests`): 69/69 checks pass (incl. mocked live Groq path); intent accuracy at policy-group level on 20 hand-written paraphrases is 0.80 (TF-IDF only) → 0.90 (TF-IDF ⊕ MiniLM blend). The 0.90 needs MiniLM, which the slim Vercel build omits (see "Deploy on Vercel"); the live site therefore runs the 0.80 TF-IDF path. With only 20 paraphrases these figures are indicative, not a benchmark.
+
+Token-saving figures (e.g. the "~88% fewer tokens" in the deck and the per-reply "saved" line) are **estimates**: tokens are approximated as characters / 4 (`backend/llm.py`), compared with a naive baseline that sends the whole policy document plus the full un-summarised history to the frontier model on every message (`backend/pipeline.py`). They are not billed token counts.
 All three LLMs run on Groq with one `GROQ_API_KEY`; live calls are implemented but need your key to exercise.
 
 Built by Aryan Agarwal — https://aryanagarwalsportfolio.vercel.app/
@@ -69,7 +71,7 @@ Live re-indexing while you code: `python -m graphify watch .`
 ## Deploy on Vercel
 The repo is set up for Vercel's FastAPI zero-config:
 - **Entrypoint:** root `app.py` re-exports `backend.app:app`.
-- **Dependencies:** `requirements.txt` is the slim runtime set (no PyTorch). Retrieval and intent use the built-in character-n-gram TF-IDF fallback instead of MiniLM; `requirements-dev.txt` is the full local install.
+- **Dependencies:** `requirements.txt` is the slim runtime set (no PyTorch). Retrieval and intent use the built-in character-n-gram TF-IDF fallback instead of MiniLM; `requirements-dev.txt` is the full local install. **Consequence:** the live Vercel build runs the TF-IDF intent path (0.80 on the hand-written paraphrase check), not the MiniLM blend (0.90) quoted for local runs.
 - **Upload:** `.vercelignore` drops tests, docs, the graph and the scripts.
 - **Python:** `.python-version` pins 3.14 (the version the tests ran on).
 - **Cache:** written to `/tmp` when the code directory is read-only.
