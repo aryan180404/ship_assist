@@ -33,7 +33,7 @@ developer option that shows canned replies with no backend at all.
 Two things drive the cost of AI support: **bloated context**, where the whole policy and the full chat history are sent on every turn, and **top-tier models answering easy questions**. Ship-Assist tackles both:
 
 - **3-tier routing.** Code handles cancellations, return and replacement pickups and refund status at 0 AI tokens. The Fast LLM answers simple questions. The Frontier LLM is reserved for complex or high-risk cases. Risk comes from complexity signals (anger, legal, fraud, safety, value over ₹25k, several intents, repeat contact, an unclear intent) plus a risk prior mined from customer-satisfaction scores in the 85,907 Kaggle tickets (`data/case_stats.json`).
-- **Lean context.** Retrieval sends the top policy clauses instead of all 78. After 6 messages, older turns are folded into a summary. Together these cut **estimated tokens by about 88%** on routine questions (an estimate: vs sending the full policy and history to a frontier model on every message; tokens estimated as characters / 4).
+- **Lean context.** Retrieval sends the top policy clauses instead of all 78. After 6 messages, older turns are folded into a summary. Together these cut **estimated tokens by about 88%** (about 1.8k vs 15.6k a message) on routine questions (an estimate: vs sending the full policy and history to a frontier model on every message; tokens estimated as characters / 4).
 - **Confidence gate.** Below 0.8 confidence, the bot shares verified order facts and offers a handoff to a person.
 
 ## How it decides
