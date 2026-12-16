@@ -1,7 +1,19 @@
 # Ship-Assist — Shopzilla shipping support AI
 
-Policy-grounded customer-support chat for a Flipkart-style marketplace, built on an 85,907-row
-customer-care dataset. Three LLMs behind an intent router and a 0.8 confidence gate.
+Policy-grounded customer-support chat for a Flipkart-style marketplace, designed from the 85,907 support
+tickets in the Kaggle dataset [eCommerce Customer Service Satisfaction](https://www.kaggle.com/datasets/ddosad/ecommerce-customer-service-satisfaction) (by Dhruv D; "Shopzilla" is the dataset's
+pseudonym for the marketplace). Three LLMs behind an intent router and a 0.8 confidence gate.
+
+> **Prototype / MVP built to demonstrate capability. Not a production system.** The orders are made up, and the raw
+> CSV is not in this repo (`scripts/build_data.py` reads it from your Downloads folder).
+
+## Which replies are live
+
+The live site, https://shipassist-omega.vercel.app, currently runs in **offline mode**: no model key is set on Vercel,
+so no LLM is called. Replies come from the order system (code), the guardrail rules and policy retrieval; routing,
+guardrails and the confidence gate still run, and the header shows "Offline mode". The three LLM routes run when
+`GROQ_API_KEY` is set, locally or on Vercel; the header then shows "Live". The `?mock=1` URL flag is a separate
+developer option that shows canned replies with no backend at all.
 
 | Piece | Where |
 |---|---|
@@ -20,9 +32,28 @@ customer-care dataset. Three LLMs behind an intent router and a 0.8 confidence g
 
 Two things drive the cost of AI support: **bloated context**, where the whole policy and the full chat history are sent on every turn, and **top-tier models answering easy questions**. Ship-Assist tackles both:
 
-- **3-tier routing.** Code handles cancellations, return and replacement pickups and refund status at 0 AI tokens. The Fast LLM answers simple questions. The Frontier LLM is reserved for complex or high-risk cases. Risk comes from complexity signals (anger, legal, fraud, safety, value over ₹25k, several intents, repeat contact, an unclear intent) plus a risk prior mined from customer-satisfaction scores in the 85,907 past cases (`data/case_stats.json`).
-- **Lean context.** Retrieval sends the top policy clauses instead of all 78. After 6 messages, older turns are folded into a summary. Together these cut **estimated tokens by about 88%** on routine questions (see the estimate note below).
+- **3-tier routing.** Code handles cancellations, return and replacement pickups and refund status at 0 AI tokens. The Fast LLM answers simple questions. The Frontier LLM is reserved for complex or high-risk cases. Risk comes from complexity signals (anger, legal, fraud, safety, value over ₹25k, several intents, repeat contact, an unclear intent) plus a risk prior mined from customer-satisfaction scores in the 85,907 Kaggle tickets (`data/case_stats.json`).
+- **Lean context.** Retrieval sends the top policy clauses instead of all 78. After 6 messages, older turns are folded into a summary. Together these cut **estimated tokens by about 88%** on routine questions (an estimate: vs sending the full policy and history to a frontier model on every message; tokens estimated as characters / 4).
 - **Confidence gate.** Below 0.8 confidence, the bot shares verified order facts and offers a handoff to a person.
+
+## How it decides
+
+- **Intent.** A TF-IDF + logistic regression classifier, blended with a MiniLM nearest-neighbour vote when MiniLM is
+  installed, picks one of 59 sub-categories taken from the dataset (`backend/intent.py`, `backend/semantic_intent.py`).
+  If it is under 0.8 sure, it backs off to the parent group, then asks the Summary LLM; if still unsure, the intent is
+  `unclear`. The live site has no MiniLM, so it uses TF-IDF alone.
+- **Route.** Code first: the guardrail engine (`backend/guardrails.py`) decides once per turn. Cancellations, pickups
+  and refund status are done by the order system at 0 tokens. Compensation, fraud, legal, safety, COD bank details and
+  "talk to a person" go to a person. Otherwise a simple question goes to the Fast LLM, and a complex, angry, multi-issue,
+  high-value (over ₹25k), repeat-contact or unclear one goes to the Frontier LLM.
+- **Confidence** (`backend/confidence.py`) = 0.35 × the model's self-rated confidence + 0.35 × groundedness + 0.2 ×
+  retrieval score + 0.1 × intent confidence, minus penalties (0.1 if nothing is cited, 0.15 for a guardrail breach).
+  Groundedness is half the share of citations that point to retrieved clauses, and half the share of sentences whose
+  content words are at least 50% found in the retrieved policy, order and guardrail facts. Under 0.8, the bot shares the
+  verified order facts and offers a person. The 0.8 threshold has not yet been tested against other values.
+- **Policy retrieval** (`backend/rag.py`): keyword search (BM25) and embeddings (MiniLM; character n-gram TF-IDF on the
+  live site) are merged by Reciprocal Rank Fusion, boosted toward the intent's group. The top 5 clauses are sent, plus
+  any guardrail clauses that must be included, about 7 of the 78.
 
 ## Run (PowerShell, from this folder)
 
