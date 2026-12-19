@@ -68,20 +68,6 @@ body.page { overflow: auto; height: auto; min-height: 100%; }
 .stat .n { display: block; font-size: clamp(2.4rem, 5vw, 3.8rem); line-height: 1; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .stat p { margin: 10px 0 0; font-size: 15px; color: var(--ink-2); max-width: 24ch; }
 
-/* ---------- six-stage flow (summary row above the diagram) */
-.flow { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
-.flow li { position: relative; display: grid; gap: 4px; align-content: start; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
-.flow li + li::before {   /* arrow between steps */
-  content: ""; position: absolute; left: -20px; top: 50%; width: 16px; height: 1.5px; background: var(--ink-3);
-}
-.flow li + li::after {
-  content: ""; position: absolute; left: -11px; top: calc(50% - 4px); width: 7px; height: 7px;
-  border-top: 1.5px solid var(--ink-3); border-right: 1.5px solid var(--ink-3); transform: rotate(45deg); transform-origin: center;
-}
-.flow b { font-weight: 600; font-size: 16px; }
-.flow span { font-size: 13.5px; color: var(--ink-2); }
-.flow li:nth-child(5) { background: var(--accent-soft); border-color: var(--accent-line); }
-
 /* ---------- architecture diagram (inline SVG; colours from tokens) */
 .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 12px; box-shadow: var(--shadow-1); }
 .diagram-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -234,10 +220,6 @@ body.page { overflow: auto; height: auto; min-height: 100%; }
 @media (max-width: 960px) {
   .intro { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 56px 0; }
   .ladder { grid-column: 1; grid-row: auto; margin-top: 36px; }
-  .flow { grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 26rem; }
-  .flow li { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; padding: 11px 14px; }
-  .flow li + li::before { left: 24px; top: -15px; width: 1.5px; height: 12px; }
-  .flow li + li::after { left: 21px; top: -8px; transform: rotate(135deg); }
   .explorer-grid { grid-template-columns: minmax(0, 1fr); }
   .samples { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .savings { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
@@ -267,7 +249,6 @@ body.page { overflow: auto; height: auto; min-height: 100%; }
 @media (max-width: 380px) {
   .stage { grid-template-columns: 18px minmax(0, 1fr); }
   .stage .detail { grid-column: 2; }
-  .flow li { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .intro h1, .lead, .intro-actions, .ladder { animation: none; }

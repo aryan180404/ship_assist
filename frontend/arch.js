@@ -14,8 +14,8 @@
   }
 
   /* Plain names for routes and expected destinations. */
-  const ROUTE = { action: "Order system", llm1: "Fast LLM", llm2: "Frontier LLM", fallback: "Facts + offer of help", human: "Human agent", guard: "Safety filter" };
-  const BADGE = { "Order system": "rb-action", "Fast LLM": "rb-llm1", "Frontier LLM": "rb-llm2", "Human agent": "rb-human" };
+  const ROUTE = { action: "Order system", llm1: "Small LLM", llm2: "Frontier LLM", fallback: "Facts + offer of help", human: "Human agent", guard: "Safety filter" };
+  const BADGE = { "Order system": "rb-action", "Fast LLM": "rb-llm1", "Small LLM": "rb-llm1", "Frontier LLM": "rb-llm2", "Human agent": "rb-human" };
   const routeKey = (r) => (r.model_name === "guardrail" ? "guard" : r.route);
 
   /* ---------- the same six stages as the architecture diagram */
@@ -51,8 +51,8 @@
     if (key === "answer") {
       if (k === "action") return "Order system · 0 tokens";
       if (k === "human") return "Human agent" + (r.ticket_id ? " · ticket " + r.ticket_id : "");
-      if (has("cascade")) return "Fast LLM, then Frontier LLM";
-      return has("llm2_answer") ? "Frontier LLM" : "Fast LLM";
+      if (has("cascade")) return "Small LLM, then Frontier LLM";
+      return has("llm2_answer") ? "Frontier LLM" : "Small LLM";
     }
     if (key === "check") {
       if (k === "action") return "Confirmed by code";
@@ -186,7 +186,7 @@
       li.innerHTML =
         '<span class="orow-id">' + esc(String(o.order_id).slice(0, 8)) + "</span>" +
         '<span class="orow-what">' + esc(o.scenario) + "</span>" +
-        '<span class="route-badge ' + (BADGE[o.expect] || "rb-neutral") + '">' + esc(o.expect || "Any") + "</span>" +
+        '<span class="route-badge ' + (BADGE[o.expect] || "rb-neutral") + '">' + esc(o.expect === "Fast LLM" ? "Small LLM" : (o.expect || "Any")) + "</span>" +
         '<span class="orow-actions"><button type="button" class="btn btn-outline" data-trace>Trace</button>' +
         '<a class="btn btn-quiet" href="/?q=' + encodeURIComponent(o.try) + '">Chat</a></span>';
       li.querySelector("[data-trace]").setAttribute("aria-label", "Trace order " + String(o.order_id).slice(0, 8));
@@ -196,7 +196,7 @@
     }));
     // One sample per destination from the demo orders, then the special cases.
     const seen = new Set();
-    const picks = orders.filter((o) => o.try && !seen.has(o.expect) && seen.add(o.expect)).map((o) => ({ text: o.try, expect: o.expect }));
+    const picks = orders.filter((o) => o.try && !seen.has(o.expect) && seen.add(o.expect)).map((o) => ({ text: o.try, expect: o.expect === "Fast LLM" ? "Small LLM" : o.expect }));
     setSamples(picks.concat(EXTRA));
     drawStages([], null);
     refreshStats();
