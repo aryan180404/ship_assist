@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>How Ship-Assist works</title>
-  <meta name="description" content="Ship-Assist sends each support message to the cheapest part that can handle it safely. Trace a message and see the tokens it saved.">
+  <title>Ship-Assist architecture</title>
+  <meta name="description" content="Ship-Assist architecture: each support message goes to the cheapest part that can handle it safely. See the diagram, trace a message and see the tokens it saved.">
   <meta name="color-scheme" content="light">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=20261204b">
-  <link rel="stylesheet" href="arch.css?v=20261204b">
+  <link rel="stylesheet" href="styles.css?v=20261219a">
+  <link rel="stylesheet" href="arch.css?v=20261219a">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1b1b'/%3E%3Cpath d='M8 12l8-4 8 4v8l-8 4-8-4z' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M8 12l8 4 8-4M16 16v8' fill='none' stroke='%23F0D8FB' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body class="page">
@@ -20,12 +20,16 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4 3 8.5l9 4.5 9-4.5z"/><path d="m3 13 9 4.5 9-4.5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.2"/><path d="M4 4l16 16"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   </svg>
 
   <header class="topbar page-topbar">
     <a class="brand" href="/" aria-label="Ship-Assist chat">
       <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-box"/></svg></span>
-      <span class="brand-text"><span class="brand-name">Ship-Assist</span><span class="brand-sub">How it works</span></span>
+      <span class="brand-text"><span class="brand-name">Ship-Assist</span><span class="brand-sub">Architecture</span></span>
     </a>
     <nav class="topbar-actions" aria-label="Page">
       <a class="btn btn-outline" href="/" aria-label="Home (the chat)">
@@ -42,8 +46,8 @@
       <h1 id="intro-title">Most support messages don’t need the biggest model.</h1>
       <p class="lead">Each message goes to the cheapest part that can handle it safely.</p>
       <div class="intro-actions">
-        <a class="btn btn-primary btn-lg" href="#explorer"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Trace a message</span></a>
-        <a class="btn btn-outline btn-lg" href="/"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><span>Try the assistant</span></a>
+        <a class="btn btn-primary btn-lg" href="#architecture"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><span>See the architecture</span></a>
+        <a class="btn btn-outline btn-lg" href="#explorer"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Trace a message</span></a>
       </div>
       <ol class="ladder" aria-label="Where a message stops, cheapest first, with typical tokens">
         <li class="lad lad-action"><span class="lad-name">Order system</span><span class="lad-what">cancels, pickups, refund status</span><span class="lad-cost">0</span></li>
@@ -54,15 +58,46 @@
       </ol>
     </section>
 
-    <section class="flow-sec" aria-labelledby="flow-title">
-      <h2 id="flow-title">Every message, five steps</h2>
-      <ol class="flow">
-        <li><b>Screen</b><span>safety filter</span></li>
-        <li><b>Understand</b><span>intent + order</span></li>
-        <li><b>Rules</b><span>money goes to people</span></li>
-        <li><b>Answer</b><span>order system or LLM</span></li>
-        <li><b>Check</b><span>unsure? facts + offer of help</span></li>
+    <section class="problem" aria-labelledby="problem-title">
+      <h2 id="problem-title">Most support chats ask the same few things.</h2>
+      <div class="stats">
+        <div class="stat"><span class="n">85,907</span><p>support tickets studied (Kaggle, <a href="https://www.kaggle.com/datasets/ddosad/ecommerce-customer-service-satisfaction" target="_blank" rel="noopener">eCommerce Customer Service Satisfaction</a>)</p></div>
+        <div class="stat"><span class="n">51%</span><p>are about returns</p></div>
+        <div class="stat"><span class="n">22.4k</span><p>just ask “when is my pickup?”</p></div>
+      </div>
+    </section>
+
+    <section class="arch" id="architecture" aria-labelledby="arch-title">
+      <div class="sec-head">
+        <h2 id="arch-title">Architecture</h2>
+        <p>Every message passes six stages, left to right. Most stop early: routine actions end in the order system, money and risk end with a person, and only the rest reach a model.</p>
+      </div>
+      <ol class="flow" aria-label="The six stages">
+        <li><b>Screen</b><span>mask personal data, block injection</span></li>
+        <li><b>Understand</b><span>order, intent, risk</span></li>
+        <li><b>Rules</b><span>policy in code; money goes to people</span></li>
+        <li><b>Context</b><span>only the clauses and history needed</span></li>
+        <li><b>Answer</b><span>fast or frontier LLM</span></li>
+        <li><b>Check</b><span>validator + 0.8 confidence gate</span></li>
       </ol>
+      <p class="dg-hint muted">Scroll the diagram sideways to see all six stages.</p>
+      <div class="diagram-wrap" tabindex="0" aria-label="Architecture diagram, scrolls sideways on small screens">
+        <svg class="diagram" viewBox="0 0 1264 590" role="img" aria-labelledby="dg-title dg-desc"><title id="dg-title">Ship-Assist architecture</title><desc id="dg-desc">A message goes from the chat UI to FastAPI, then through six stages: screen (PII redaction, injection filter), understand (order lookup, intent model with an LLM helper below 0.8, risk signals), rules (guardrail engine that either completes the action in the order system at 0 tokens or hands off to a person), context (policy RAG, memory summary, semantic cache), answer (router to fast or frontier LLM) and check (output validator and a 0.8 confidence gate that retries on the frontier model, then sends verified facts and offers a person). Data: policy clauses, mock orders, 85,907 ticket statistics, intent training data, Groq API, token ledger.</desc><defs>
+<marker id="dg-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head"/></marker>
+<marker id="dg-head-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head-ok"/></marker>
+<marker id="dg-head-hum" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head-hum"/></marker>
+<marker id="dg-head-llm2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="dg-head-llm2"/></marker>
+</defs><rect class="dg-lane" x="164" y="56" width="160" height="396" rx="12"/><text class="dg-stage" x="176" y="78">1 · Screen</text><rect class="dg-lane" x="348" y="56" width="160" height="396" rx="12"/><text class="dg-stage" x="360" y="78">2 · Understand</text><rect class="dg-lane" x="532" y="56" width="160" height="396" rx="12"/><text class="dg-stage" x="544" y="78">3 · Rules</text><rect class="dg-lane" x="716" y="56" width="160" height="396" rx="12"/><text class="dg-stage" x="728" y="78">4 · Context</text><rect class="dg-lane" x="900" y="56" width="160" height="396" rx="12"/><text class="dg-stage" x="912" y="78">5 · Answer</text><rect class="dg-lane" x="1084" y="56" width="160" height="396" rx="12"/><text class="dg-stage" x="1096" y="78">6 · Check</text><g class="dg-box dg-ink"><rect x="16" y="70" width="128" height="48" rx="8"/><text class="dg-t" x="26" y="89">Customer</text><text class="dg-d" x="26" y="106">types a message</text></g><path class="dg-arrow " d="M80 118 V146" marker-end="url(#dg-head)"/><g class="dg-box "><rect x="16" y="148" width="128" height="64" rx="8"/><text class="dg-t" x="26" y="167">Chat UI</text><text class="dg-d" x="26" y="184">index.html · app.js</text><text class="dg-d" x="26" y="199">session id</text></g><path class="dg-arrow " d="M80 212 V240" marker-end="url(#dg-head)"/><g class="dg-box "><rect x="16" y="242" width="128" height="64" rx="8"/><text class="dg-t" x="26" y="261">FastAPI</text><text class="dg-d" x="26" y="278">POST /api/chat</text><text class="dg-d" x="26" y="293">pipeline.handle</text></g><path class="dg-arrow " d="M144 274 H162" marker-end="url(#dg-head)"/><g class="dg-box dg-code"><rect x="174" y="92" width="140" height="66" rx="8"/><text class="dg-t" x="184" y="111">PII redaction</text><text class="dg-d" x="184" y="128">card, phone, OTP,</text><text class="dg-d" x="184" y="143">Aadhaar, PAN, UPI</text></g><path class="dg-arrow " d="M244 158 V184" marker-end="url(#dg-head)"/><g class="dg-box dg-code"><rect x="174" y="186" width="140" height="66" rx="8"/><text class="dg-t" x="184" y="205">Injection filter</text><text class="dg-d" x="184" y="222">blocks prompt attacks</text><text class="dg-d" x="184" y="237">refusal, 0 tokens</text></g><g class="dg-box dg-code"><rect x="358" y="92" width="140" height="66" rx="8"/><text class="dg-t" x="368" y="111">Order lookup</text><text class="dg-d" x="368" y="128">order ID → orders.json</text><text class="dg-d" x="368" y="143">sticky per session</text></g><g class="dg-box dg-code"><rect x="358" y="168" width="140" height="66" rx="8"/><text class="dg-t" x="368" y="187">Intent model</text><text class="dg-d" x="368" y="204">TF-IDF + LogReg</text><text class="dg-d" x="368" y="219">+ MiniLM kNN · 59</text></g><g class="dg-box dg-helper"><rect x="358" y="244" width="140" height="66" rx="8"/><text class="dg-t" x="368" y="263">Intent helper</text><text class="dg-d" x="368" y="280">only if conf < 0.8</text><text class="dg-d" x="368" y="295">qwen3.8-27b</text></g><g class="dg-box dg-code"><rect x="358" y="320" width="140" height="80" rx="8"/><text class="dg-t" x="368" y="339">Risk signals</text><text class="dg-d" x="368" y="356">anger, fraud, legal,</text><text class="dg-d" x="368" y="371">₹25k+, repeat contact,</text><text class="dg-d" x="368" y="386">CSAT risk prior</text></g><g class="dg-box dg-code"><rect x="542" y="92" width="140" height="66" rx="8"/><text class="dg-t" x="552" y="111">Guardrail engine</text><text class="dg-d" x="552" y="128">policy rules in code</text><text class="dg-d" x="552" y="143">runs once per turn</text></g><path class="dg-arrow ok" d="M612 158 V184" marker-end="url(#dg-head-ok)"/><path class="dg-arrow hum" d="M682 135 H687 V320 H684" marker-end="url(#dg-head-hum)"/><g class="dg-box dg-action"><rect x="542" y="186" width="140" height="80" rx="8"/><text class="dg-t" x="552" y="205">Order system</text><text class="dg-d" x="552" y="222">cancel, pickup,</text><text class="dg-d" x="552" y="237">refund status</text><text class="dg-badge" x="552" y="252">0 tokens</text></g><g class="dg-box dg-human"><rect x="542" y="282" width="140" height="80" rx="8"/><text class="dg-t" x="552" y="301">Person</text><text class="dg-d" x="552" y="318">money, fraud, legal,</text><text class="dg-d" x="552" y="333">safety, on request</text><text class="dg-d" x="552" y="348">ticket SZ-######</text></g><text class="dg-lbl dg-muted" x="612" y="392" text-anchor="middle">done in code or by a person:</text><text class="dg-lbl dg-muted" x="612" y="407" text-anchor="middle">no model is called</text><g class="dg-box dg-code"><rect x="726" y="92" width="140" height="80" rx="8"/><text class="dg-t" x="736" y="111">Policy RAG</text><text class="dg-d" x="736" y="128">BM25 + MiniLM</text><text class="dg-d" x="736" y="143">→ RRF (k=60)</text><text class="dg-d" x="736" y="158">top 5 + pinned ≈ 7/78</text></g><g class="dg-box dg-helper"><rect x="726" y="182" width="140" height="66" rx="8"/><text class="dg-t" x="736" y="201">Memory</text><text class="dg-d" x="736" y="218">> 6 msgs: summary</text><text class="dg-d" x="736" y="233">+ last 2 verbatim</text></g><g class="dg-box dg-code"><rect x="726" y="258" width="140" height="66" rx="8"/><text class="dg-t" x="736" y="277">Semantic cache</text><text class="dg-d" x="736" y="294">generic questions</text><text class="dg-d" x="736" y="309">cosine > 0.95 → reuse</text></g><g class="dg-box dg-code"><rect x="910" y="92" width="140" height="66" rx="8"/><text class="dg-t" x="920" y="111">Router</text><text class="dg-d" x="920" y="128">simple → fast</text><text class="dg-d" x="920" y="143">risky / unclear → frontier</text></g><path class="dg-arrow " d="M980 158 V184" marker-end="url(#dg-head)"/><g class="dg-box dg-llm1"><rect x="910" y="186" width="140" height="66" rx="8"/><text class="dg-t" x="920" y="205">Fast LLM</text><text class="dg-d" x="920" y="222">gpt-oss-20b</text><text class="dg-d" x="920" y="237">≈ 1.8k tokens</text></g><g class="dg-box dg-llm2"><rect x="910" y="262" width="140" height="66" rx="8"/><text class="dg-t" x="920" y="281">Frontier LLM</text><text class="dg-d" x="920" y="298">gpt-oss-120b</text><text class="dg-d" x="920" y="313">≈ 2.8k tokens</text></g><g class="dg-box dg-code"><rect x="1094" y="92" width="140" height="66" rx="8"/><text class="dg-t" x="1104" y="111">Output validator</text><text class="dg-d" x="1104" y="128">drops ₹ promises,</text><text class="dg-d" x="1104" y="143">false claims, OTP asks</text></g><path class="dg-arrow " d="M1164 158 V184" marker-end="url(#dg-head)"/><g class="dg-box dg-code"><rect x="1094" y="186" width="140" height="96" rx="8"/><text class="dg-t" x="1104" y="205">Confidence gate</text><text class="dg-d" x="1104" y="222">.35 self-rating</text><text class="dg-d" x="1104" y="237">.35 grounded in policy</text><text class="dg-d" x="1104" y="252">.20 retrieval</text><text class="dg-d" x="1104" y="267">.10 intent</text></g><text class="dg-lbl dg-ok" x="1104" y="306" text-anchor="start">≥ 0.8 → send reply</text><text class="dg-lbl " x="1104" y="324" text-anchor="start">fast < 0.8 → frontier</text><text class="dg-lbl " x="1104" y="338" text-anchor="start">retry with critique</text><text class="dg-lbl dg-hum" x="1104" y="356" text-anchor="start">still < 0.8 → facts</text><text class="dg-lbl dg-hum" x="1104" y="370" text-anchor="start">+ offer of a person</text><path class="dg-arrow " d="M324 125 H346" marker-end="url(#dg-head)"/><path class="dg-arrow " d="M508 125 H530" marker-end="url(#dg-head)"/><path class="dg-arrow " d="M692 125 H714" marker-end="url(#dg-head)"/><path class="dg-arrow " d="M876 125 H898" marker-end="url(#dg-head)"/><path class="dg-arrow " d="M1060 125 H1082" marker-end="url(#dg-head)"/><path class="dg-arrow llm2" d="M1094 250 H1056 V295 H1052" marker-end="url(#dg-head-llm2)"/><path class="dg-arrow ok" d="M1224 56 V30 H80 V68" marker-end="url(#dg-head-ok)"/><text class="dg-lbl dg-ok" x="640" y="24" text-anchor="middle">reply to the customer (also from the order system and the handoff)</text><rect class="dg-data" x="16" y="478" width="1232" height="96" rx="12"/><text class="dg-stage" x="30" y="500">Data and services</text><g class="dg-box dg-store"><rect x="30" y="512" width="191" height="50" rx="8"/><text class="dg-t" x="40" y="531">guidelines.md</text><text class="dg-d" x="40" y="548">78 policy clauses → RAG</text></g><g class="dg-box dg-store"><rect x="233" y="512" width="191" height="50" rx="8"/><text class="dg-t" x="243" y="531">orders.json</text><text class="dg-d" x="243" y="548">300 mock orders → lookup</text></g><g class="dg-box dg-store"><rect x="435" y="512" width="191" height="50" rx="8"/><text class="dg-t" x="445" y="531">case_stats.json</text><text class="dg-d" x="445" y="548">85,907 tickets → risk prior</text></g><g class="dg-box dg-store"><rect x="638" y="512" width="191" height="50" rx="8"/><text class="dg-t" x="648" y="531">intent_train.json</text><text class="dg-d" x="648" y="548">59 intents → classifier</text></g><g class="dg-box dg-store"><rect x="841" y="512" width="191" height="50" rx="8"/><text class="dg-t" x="851" y="531">Groq API</text><text class="dg-d" x="851" y="548">3 models, one key</text></g><g class="dg-box dg-store"><rect x="1043" y="512" width="191" height="50" rx="8"/><text class="dg-t" x="1053" y="531">Token ledger</text><text class="dg-d" x="1053" y="548">/api/stats · chars ÷ 4</text></g></svg>
+      </div>
+      <ul class="dg-legend" aria-label="Legend">
+        <li><i class="k-code"></i>Code, 0 tokens</li>
+        <li><i class="k-action"></i>Order system action</li>
+        <li><i class="k-helper"></i>Helper LLM (qwen3.8-27b)</li>
+        <li><i class="k-llm1"></i>Fast LLM</li>
+        <li><i class="k-llm2"></i>Frontier LLM</li>
+        <li><i class="k-human"></i>Person</li>
+      </ul>
+      <p class="muted dg-note">Groq hosts all three models. With no API key (as on the live site) an offline responder keeps the same routing and gates. Code: <span class="mono">backend/pipeline.py</span>, details in <span class="mono">docs/ARCHITECTURE.md</span>.</p>
     </section>
 
     <section class="explorer" id="explorer" aria-labelledby="explorer-title">
@@ -101,14 +136,24 @@
       <ul class="savers">
         <li><b>Code first.</b> Routine actions cost 0 tokens.</li>
         <li><b>Small model first.</b> The big one sees only hard&nbsp;turns.</li>
-        <li><b>Fetch, don’t stuff.</b> About 7 of 78 policy clauses per&nbsp;call.</li>
+        <li><b>Fetch, don’t stuff.</b> Top 5 plus pinned rule clauses, about 7 of 78 per&nbsp;call.</li>
         <li><b>Summarise long chats.</b> Turn 20 costs about what turn&nbsp;3&nbsp;does.</li>
       </ul>
+      <p class="savings-note"><b>About 88% fewer tokens (estimate)</b> on a routine question: about 1.8k vs 15.6k. Tokens are counted as characters ÷ 4, against a baseline that sends the whole policy and the full history to the frontier model on every message.</p>
       <div class="session" id="session">
         <h3>This server so far</h3>
         <div class="tok" id="session-tokens"><p class="muted">No messages yet. Trace one above.</p></div>
         <p class="session-routes muted" id="session-routes"></p>
       </div>
+    </section>
+
+    <section class="safe" aria-labelledby="safe-title">
+      <h2 id="safe-title">Safe by design</h2>
+      <ul class="points">
+        <li><span class="pdot"><svg class="icon" aria-hidden="true"><use href="#i-coin"/></svg></span><div><h3>The bot never grants money.</h3><p>Compensation goes to a person.</p></div></li>
+        <li><span class="pdot"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg></span><div><h3>No answer ships below 0.8 confidence.</h3><p>Otherwise: the verified order facts, and a person if you reply.</p></div></li>
+        <li><span class="pdot"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span><div><h3>Personal data is masked first.</h3><p>Before any model sees the message.</p></div></li>
+      </ul>
     </section>
 
     <section class="demo-orders" id="orders" aria-labelledby="orders-title">
@@ -121,10 +166,10 @@
   </main>
 
   <footer class="about page-foot">
-    <p>Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal<span class="sr-only"> (opens in a new tab)</span></a> · <a href="/deck/" target="_blank" rel="noopener">Slide deck</a></p>
+    <p>Built by <a href="https://aryanagarwalsportfolio.vercel.app/" target="_blank" rel="noopener">Aryan Agarwal<span class="sr-only"> (opens in a new tab)</span></a> · FastAPI · Groq · RAG</p>
     <p>Prototype / MVP built to demonstrate capability. Not a production system. Data: 85,907 support tickets from the Kaggle dataset <a href="https://www.kaggle.com/datasets/ddosad/ecommerce-customer-service-satisfaction" target="_blank" rel="noopener">eCommerce Customer Service Satisfaction</a>; demo orders are made up.</p>
   </footer>
 
-  <script src="arch.js?v=20261204b" defer></script>
+  <script src="arch.js?v=20261219a" defer></script>
 </body>
 </html>

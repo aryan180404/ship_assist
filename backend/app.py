@@ -1,4 +1,4 @@
-"""FastAPI app: API routes first, then /deck, then the chat UI at /."""
+"""FastAPI app: API routes first, then the chat UI at / (the old /deck URL redirects to the architecture page)."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .config import DECK_DIR, FRONTEND_DIR, settings
+from .config import FRONTEND_DIR, settings
 from .intent import get_classifier
 from .memory import reset_session
 from .orders import sample_orders
@@ -101,13 +101,13 @@ async def orders_sample():
 
 
 @app.get("/deck", include_in_schema=False)
+@app.get("/deck/", include_in_schema=False)
 async def deck_redirect():
+    """The slide deck was merged into the architecture page; keep old links working."""
     from fastapi.responses import RedirectResponse
-    return RedirectResponse("/deck/")
+    return RedirectResponse("/architecture.html", status_code=301)
 
 
-if DECK_DIR.exists():
-    app.mount("/deck", StaticFiles(directory=DECK_DIR, html=True), name="deck")
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
 
 

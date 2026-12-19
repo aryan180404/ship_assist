@@ -9,7 +9,7 @@ Portfolio link (must appear in the deck and in the chat UI footer/about): https:
 - data/case_stats.json      — per category/sub-category stats mined from the dataset (built by backend)
 - backend/                  — FastAPI app (python), `python -m backend.app` or `uvicorn backend.app:app --port 8000` from project root
 - frontend/index.html (+ css/js) — chat UI, served at `/`
-- deck/index.html           — architecture HTML deck, served at `/deck` ; chat UI opens it in an overlay/iframe
+- frontend/architecture.html — architecture page (diagram + live route explorer); `/deck` redirects here
 - docs/                     — architecture notes
 
 ## guidelines.md format (RAG chunking depends on this)

@@ -28,11 +28,6 @@
     statusLabel: $("#status .status-label"),
     statusModels: $("#status-models"),
     newChat: $("#new-chat-btn"),
-    deckBtn: $("#deck-btn"),
-    deck: $("#deck"),
-    deckFrame: $("#deck-frame"),
-    deckClose: $("#deck-close"),
-    deckNewTab: $("#deck-newtab"),
     mockFlag: $("#mock-flag"),
     attachBtn: $("#attach-btn"),
     attachWrap: $(".attach-wrap"),
@@ -522,34 +517,6 @@
     els.input.focus();
     try { await api.reset(old); } catch (_) { /* new id already isolates the conversation */ }
   });
-
-  /* ---------- Deck overlay ---------- */
-
-  const deckUrl = API ? API + "/deck" : location.protocol === "file:" ? "../deck/index.html" : "/deck";
-  els.deckNewTab.href = deckUrl;
-  let lastFocus = null;
-
-  function openDeck() {
-    lastFocus = document.activeElement;
-    if (els.deckFrame.getAttribute("src") !== deckUrl) els.deckFrame.setAttribute("src", deckUrl);
-    if (typeof els.deck.showModal === "function") els.deck.showModal();
-    else els.deck.setAttribute("open", "");
-    els.deckClose.focus();
-  }
-  function closeDeck() {
-    if (els.deck.open && typeof els.deck.close === "function") els.deck.close();
-    else els.deck.removeAttribute("open");
-  }
-  els.deckBtn.addEventListener("click", openDeck);
-  els.deckClose.addEventListener("click", closeDeck);
-  els.deck.addEventListener("close", () => { if (lastFocus) lastFocus.focus(); });
-  // Esc pressed while focus is inside the iframe never reaches the dialog; listen there too when same-origin.
-  els.deckFrame.addEventListener("load", () => {
-    try {
-      els.deckFrame.contentWindow.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDeck(); });
-    } catch (_) { /* cross-origin: native dialog Esc still works once focus leaves the frame */ }
-  });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && els.deck.open) closeDeck(); });
 
   /* ---------- Mock backend (contract v2 shape) ---------- */
 

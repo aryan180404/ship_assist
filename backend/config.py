@@ -29,7 +29,6 @@ def _writable_cache(preferred: Path) -> Path:
             continue
     return preferred
 FRONTEND_DIR = ROOT / "frontend"
-DECK_DIR = ROOT / "deck"
 
 if load_dotenv is not None:
     load_dotenv(ROOT / ".env", override=False)

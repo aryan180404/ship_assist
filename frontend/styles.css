@@ -498,27 +498,6 @@ kbd {
 }
 .about p { margin: 0; }
 
-/* ---------- Deck overlay ---------- */
-
-.deck {
-  width: 100vw; height: 100dvh; max-width: none; max-height: none;
-  margin: 0; padding: 0; border: 0;
-  background: var(--bg); color: var(--ink);
-  display: none; flex-direction: column;
-}
-.deck[open] { display: flex; animation: deck-in 200ms var(--ease) both; }
-.deck::backdrop { background: oklch(0.15 0.02 255 / 0.5); }
-@keyframes deck-in { from { opacity: 0; transform: scale(0.99); } }
-.deck-bar {
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.deck-bar h2 { margin: 0; font-size: 14px; font-weight: 600; }
-.deck-actions { margin-left: auto; display: flex; gap: 8px; }
-.deck iframe { flex: 1; width: 100%; border: 0; background: var(--surface); }
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 720px) {
@@ -544,7 +523,6 @@ kbd {
   .status-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .status { border: 0; padding: 0; }
   .topbar-actions { gap: 4px; }
-  .deck-actions .btn span { display: none; }
   .msg-user .bubble { max-width: 92%; }
 }
 

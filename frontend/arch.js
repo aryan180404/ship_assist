@@ -1,4 +1,4 @@
-/* "How it works" page: route explorer over the real /api/chat (explore mode), live token stats, demo orders. */
+/* Architecture page: route explorer over the real /api/chat (explore mode), live token stats, demo orders. */
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -18,12 +18,13 @@
   const BADGE = { "Order system": "rb-action", "Fast LLM": "rb-llm1", "Frontier LLM": "rb-llm2", "Human agent": "rb-human" };
   const routeKey = (r) => (r.model_name === "guardrail" ? "guard" : r.route);
 
-  /* ---------- the same five steps as the flow section */
+  /* ---------- the same six stages as the architecture diagram */
   const STAGES = [
     { key: "screen", name: "Screen", steps: ["pii_redaction", "injection_filter"] },
-    { key: "understand", name: "Understand", steps: ["order_lookup", "intent_classifier", "intent_group_backoff", "intent_llm3_fallback", "memory_llm3"] },
-    { key: "rules", name: "Rules", steps: ["guardrail_engine", "policy_rag"] },
-    { key: "answer", name: "Answer", steps: ["router", "route", "semantic_cache", "llm1_answer", "cascade", "llm2_answer", "order_system"] },
+    { key: "understand", name: "Understand", steps: ["order_lookup", "intent_classifier", "intent_group_backoff", "intent_llm3_fallback"] },
+    { key: "rules", name: "Rules", steps: ["guardrail_engine"] },
+    { key: "context", name: "Context", steps: ["policy_rag", "memory_llm3", "semantic_cache"] },
+    { key: "answer", name: "Answer", steps: ["router", "route", "llm1_answer", "cascade", "llm2_answer", "order_system"] },
     { key: "check", name: "Check", steps: ["confidence_gate", "help_offer"] },
   ];
 
@@ -40,6 +41,13 @@
       return label && !/not needed/i.test(label) ? "Topic: " + label : "No order linked";
     }
     if (key === "rules") return k === "human" ? "Needs a person" : k === "action" ? "Order system can do this" : "A model may answer";
+    if (key === "context") {
+      if (k === "action" || k === "human") return null;
+      const rag = trace.find((t) => t.step === "policy_rag");
+      if (!rag) return null;
+      return "Top policy clauses, not all 78" +
+        (has("memory_llm3") ? " · chat summarised" : "") + (has("semantic_cache") ? " · cache hit" : "");
+    }
     if (key === "answer") {
       if (k === "action") return "Order system · 0 tokens";
       if (k === "human") return "Human agent" + (r.ticket_id ? " · ticket " + r.ticket_id : "");
